@@ -2,6 +2,7 @@
  * GLSL shared by the world's material hooks. Pure strings; the hooks in
  * materials.ts decide where they are injected.
  */
+import { SHOP_FRAGMENT } from './shopShader';
 
 export const NOISE_GLSL = /* glsl */ `
 float worldHash(vec2 p) {
@@ -46,66 +47,26 @@ vec3 facadeTint(float h) {
   return h < 0.5 ? vec3(1.0, 0.6, 0.3) : (h < 0.9 ? vec3(0.7, 0.85, 1.0) : vec3(0.45, 1.0, 0.62));
 }
 
-vec3 facadeGoods(float h) {
-  return h < 0.2 ? vec3(0.85, 0.2, 0.15) : h < 0.35 ? vec3(0.95, 0.8, 0.3) : h < 0.5 ? vec3(0.9, 0.9, 0.85)
-    : h < 0.62 ? vec3(0.25, 0.45, 0.8) : h < 0.74 ? vec3(0.3, 0.65, 0.35) : h < 0.86 ? vec3(0.95, 0.55, 0.2) : vec3(0.6, 0.35, 0.5);
-}
-
-// Ground floor: a row of shops, each either open and lit or behind a roller shutter.
-vec3 facadeShops(inout vec3 alb, vec2 p, vec2 aa, float seed, float lod) {
-  const float SHOP = 4.6;
-  float shop = floor(p.x / SHOP);
-  float fu = p.x - shop * SHOP;
-  float h = worldHash(vec2(shop + seed, 3.7));
-  float opening = facadeRect(vec2(fu, p.y), vec2(0.35, -1.0), vec2(SHOP - 0.35, 3.1), aa);
-  float fascia = facadeRect(vec2(fu, p.y), vec2(-1.0, 3.3), vec2(SHOP + 1.0, 4.4), aa);
-  vec3 emi = vec3(0.0);
-  if (h < 0.62) {
-    vec3 inside = h < 0.3 ? vec3(1.0, 0.78, 0.52) : vec3(0.8, 0.92, 1.0);
-    // Shelving: boards every 42 cm, packed with goods of random width, height and colour.
-    const float SHELF = 0.42;
-    float row = floor((p.y - 0.3) / SHELF);
-    float fy = p.y - 0.3 - row * SHELF;
-    float cw = 0.09 + 0.07 * worldHash(vec2(row, shop + seed));
-    float col = floor((fu + row * 0.37) / cw);
-    float fx = fu + row * 0.37 - col * cw;
-    float hh = worldHash(vec2(col + shop * 31.0, row + seed));
-    float item = step(fy, 0.12 + 0.24 * hh) * smoothstep(0.0, 0.012, fx) * smoothstep(cw, cw - 0.012, fx);
-    float board = 1.0 - smoothstep(0.0, 0.03 + aa.y, fy);
-    float shelves = step(0.3, p.y) * step(p.y, 2.4);
-    vec3 wall = vec3(0.32) + 0.08 * worldHash(vec2(shop, seed + 2.0));
-    vec3 stock = mix(wall, facadeGoods(worldHash(vec2(col * 1.7 + row, shop + seed))) * (0.6 + 0.4 * hh), item * shelves);
-    stock *= 1.0 - 0.75 * board * shelves;
-    // Ceiling tubes, light falling off toward the floor, a dim counter in front.
-    float tubes = facadeRect(vec2(fu, p.y), vec2(0.6, 2.72), vec2(SHOP - 0.6, 2.82), aa);
-    float fall = 0.35 + 0.65 * smoothstep(0.2, 2.6, p.y);
-    float counter = 1.0 - 0.6 * facadeRect(vec2(fu, p.y), vec2(0.8, -1.0), vec2(SHOP * 0.55, 0.95), aa);
-    stock = mix(stock, vec3(0.5), lod);
-    float level = 0.55 + 0.35 * worldHash(vec2(shop, seed));
-    emi = opening * inside * (stock * fall * counter * level * 1.1 + tubes * 2.2);
-    alb = mix(alb, vec3(0.03), opening);
-  } else {
-    float ribs = mix(0.82 + 0.18 * sin(p.y * 56.0), 0.9, lod);
-    alb = mix(alb, vec3(0.3, 0.31, 0.32) * ribs, opening);
-  }
-  alb *= 1.0 - 0.5 * fascia;
-  return emi;
-}
-
+${SHOP_FRAGMENT}
 vec3 facade(inout vec3 alb) {
   vec2 p = vFacadeUv;
   // Varyings are not bit-exact across a triangle; round before hashing or every pixel differs.
   float seed = floor(vFacade.y + 0.5);
   float top = vFacade.w;
-  int style = int(vFacade.x + 0.5);
+  float code = floor(vFacade.x + 0.5);
+  int style = int(mod(code, 8.0));
   vec2 aa = max(fwidth(p), vec2(1e-4)) * 0.75;
   float lod = smoothstep(0.25, 0.8, max(aa.x, aa.y));
   // Rain-streaked grime: long vertical smears, worse on gritty blocks.
   float smear = worldNoise(vec2(p.x * 1.3 + seed, p.y * 0.07));
   alb *= 1.0 - vFacade.z * 0.6 * smear * smear;
-  if (style < 4 && p.y < 4.5) return facadeShops(alb, p, aa, seed, lod);
+  if (top < 0.0) {
+    if (style < 4) return shopFront(alb, p, aa, seed, lod, floor(code / 8.0), -top);
+    return gableFoot(alb, p, aa, seed, lod);
+  }
   vec4 b = FACADE_BAYS[style];
-  if (p.y < 4.5 || p.y > top - 0.9 || b.y <= 0.0) {
+  if (style == 4) gableWall(alb, p, aa, seed, lod);
+  if (p.y > top - 0.9 || b.y <= 0.0) {
     alb *= p.y > top - 0.5 ? 1.25 : 1.0;
     return vec3(0.0);
   }
@@ -137,6 +98,16 @@ vec3 facade(inout vec3 alb) {
   float level = 0.3 + 0.5 * worldHash(vec2(bay + 11.0, fl * 3.1 + seed));
   vec3 emi = win * lit * tint * level * curtain;
   alb = mix(alb, glass, win);
+  // Steel frames: two mullions and a transom; the reveal shades the top of the glass.
+  if (style != 2) {
+    vec2 w = (q - vec2(x0, b.w)) / vec2(b.y, b.z);
+    float bar = max(1.0 - smoothstep(0.012, 0.012 + aa.x / b.y, abs(abs(w.x - 0.5) - 0.17)), 1.0 - smoothstep(0.014, 0.014 + aa.y / b.z, abs(w.y - 0.7)));
+    bar = max(bar, 1.0 - smoothstep(0.02, 0.02 + aa.x / b.y, 0.5 - abs(w.x - 0.5))) * win * (1.0 - lod);
+    alb = mix(alb, vec3(0.34, 0.36, 0.35), bar);
+    emi *= (1.0 - bar) * (1.0 - 0.6 * smoothstep(0.86, 1.0, w.y) * (1.0 - lod));
+    float sill = facadeRect(q, vec2(x0 - 0.08, b.w - 0.1), vec2(x0 + b.y + 0.08, b.w), aa);
+    alb *= 1.0 + 0.25 * sill * (1.0 - lod);
+  }
   // Far away the windows are sub-pixel: fade to their average so they don't shimmer.
   float area = (b.y * b.z) / (b.x * 3.0);
   vec3 average = vec3(0.85, 0.72, 0.6) * FACADE_LIT[style] * area * 0.55;

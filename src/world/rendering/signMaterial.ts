@@ -57,11 +57,14 @@ float signPower(float mode, float t, float seed) {
 void main() {
   vec4 m = texture2D(uAtlas, vUv);
   if (m.a < 0.5) discard;
-  float mode = mod(vData.x, 8.0);
-  float kind = floor(vData.x / 8.0);
-  float chars = vData.y;
-  float t = uRealTime + vData.z;
-  float power = vData.w * signPower(mode, t, vData.z);
+  // Varyings are not bit-exact across a triangle: round, or a board near a threshold turns to static.
+  float code = floor(vData.x + 0.5);
+  float mode = mod(code, 8.0);
+  float kind = floor(code / 8.0);
+  float chars = floor(vData.y * 100.0 + 0.5) * 0.01;
+  float phase = floor(vData.z * 1000.0 + 0.5) * 0.001;
+  float t = uRealTime + phase;
+  float power = vData.w * signPower(mode, t, phase);
 
   float letters = 1.0;
   float border = 1.0;

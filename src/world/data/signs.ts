@@ -180,6 +180,9 @@ function fittingName(rng: Rng, names: readonly string[], vertical: boolean, maxC
   return null;
 }
 
+/** The name over each lot's shops, by lot id (lots whose board found no room are missing). */
+export const SHOP_NAMES = new Map<string, string>();
+
 /** The light box over the shops, flush on the wall. */
 function fascia(out: SignDef[], lot: Lot, f: Face, rng: Rng): void {
   const len = f.b - f.a;
@@ -190,7 +193,7 @@ function fascia(out: SignDef[], lot: Lot, f: Face, rng: Rng): void {
   const s = (f.a + f.b) / 2 + range(rng, -1, 1) * Math.max(0, (len - w) / 2 - 0.6);
   const [px, pz] = f.at(s);
   const lk = look(rng, 0.3);
-  place(out, {
+  const placed = place(out, {
     text: name,
     ...lk,
     vertical: false,
@@ -208,6 +211,7 @@ function fascia(out: SignDef[], lot: Lot, f: Face, rng: Rng): void {
     power: rng() < lot.grit * 0.25 ? 0.05 : 1,
     phase: rng() * 10,
   });
+  if (placed) SHOP_NAMES.set(lot.id, name);
 }
 
 /** Boards hung out over the pavement on brackets, readable both ways along the street. */

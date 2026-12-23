@@ -31,7 +31,7 @@ const pickFrom = <T>(r: Rng, xs: readonly T[]): T => xs[Math.floor(r() * xs.leng
 function redLamp(k: Kit, x: number, z: number, y: number, drop = 0.35): void {
   k.box(k.flat, DARK, x, z, y, y + drop, 0.006, 0.006);
   k.loft(k.flat, 0xb82018, x, z, [[y - 0.17, 0.15, 0.15, -0.15], [y - 0.06, 0.1, 0.1, -0.1], [y, 0.03, 0.03, -0.03]]);
-  k.ball(0xffd8a0, x, y - 0.17, z, 0.05, 1.1, k.glow, 3.4);
+  k.ball(0xffd8a0, x, y - 0.17, z, 0.05, 1.1, k.glow, 2.2);
 }
 
 /** Striped canvas falling from the back rail to a scalloped front edge. */
@@ -85,8 +85,23 @@ function cardboard(k: Kit, x: number, z: number, y: number, size: number, r: Rng
 
 /** A plastic stool: four splayed legs and a square seat. */
 function stool(k: Kit, x: number, z: number, hex: number): void {
-  k.loft(k.flat, hex, x, z, [[0.4, 0.15, 0.15, -0.15], [0.45, 0.14, 0.14, -0.14]]);
-  for (const sx of SIDES) for (const sz of SIDES) k.box(k.flat, hex, x + sx * 0.13, z + sz * 0.13, 0, 0.41, 0.022, 0.022);
+  // The red plastic stool: a rounded top with a finger hole, splayed channel legs, a skirt tying them.
+  k.loft(k.gloss, hex, x, z, [[0.36, 0.158, 0.158, -0.158], [0.425, 0.152, 0.152, -0.152], [0.443, 0.14, 0.14, -0.14], [0.45, 0.115, 0.115, -0.115]]);
+  k.cyl(0x1a0a08, x, z, 0.449, 0.452, 0.018, 8);
+  for (const sx of SIDES) for (const sz of SIDES) {
+    const [tx, tz, bx, bz] = [sx * 0.13, sz * 0.13, sx * 0.168, sz * 0.168];
+    const w = 0.028;
+    for (const az of [false, true]) {
+      k.sheet(k.gloss, hex, [
+        [x + bx - (az ? 0 : sx * w), 0, z + bz - (az ? sz * w : 0)], [x + bx, 0, z + bz],
+        [x + tx, 0.37, z + tz], [x + tx - (az ? 0 : sx * w * 1.6), 0.37, z + tz - (az ? sz * w * 1.6 : 0)],
+      ]);
+    }
+  }
+  for (const s of SIDES) {
+    k.box(k.gloss, hex, x, z + s * 0.147, 0.17, 0.2, 0.13, 0.004);
+    k.box(k.gloss, hex, x + s * 0.147, z, 0.17, 0.2, 0.004, 0.13);
+  }
 }
 
 /** Steam rises from these (dressing only: soup pots, a wok on a ring of blue flame). */
@@ -216,7 +231,7 @@ const MAKERS: Readonly<Record<FurnitureKind, Maker>> = {
       }
     }
     for (const x of [-hw * 0.6, 0, hw * 0.6]) redLamp(k, x, 0.35, 1.98, 0.25);
-    k.light(0, 2.3, hd + 1.1, WARM, 42);
+    k.light(0, 1.75, hd + 1.7, WARM, 34);
   },
   stallClosed(k, f) {
     const hw = f.w / 2;
@@ -261,8 +276,8 @@ const MAKERS: Readonly<Record<FurnitureKind, Maker>> = {
       k.box(k.flat, 0xe8d8c8, x, z + 0.008, y + 0.06, y + 0.2, 0.06, 0.004);
       k.box(k.flat, c === 0xe0c040 ? 0xb02020 : 0xf0d040, x, z + 0.008, y + 0.24, y + 0.29, 0.1, 0.004);
     }
-    k.box(k.glow, 0xfff4e0, 0, hd * 0.4, 2.16, 2.2, hw - 0.3, 0.03, 3.4, true);
-    k.light(0, 2.3, hd + 1.2, 0xfff0dc, 34);
+    k.box(k.glow, 0xfff4e0, 0, hd * 0.4, 2.16, 2.2, hw - 0.3, 0.03, 1.9, true);
+    k.light(0, 1.8, hd + 1.7, 0xfff0dc, 26);
   },
   fishballCart(k) {
     // Stainless trolley, two simmering pots, skewers in jars, a sauce rack and a big patched umbrella.
@@ -296,7 +311,7 @@ const MAKERS: Readonly<Record<FurnitureKind, Maker>> = {
       ]);
     }
     redLamp(k, 0.35, 0.05, 1.86, 0.3);
-    k.light(0.35, 2.2, 1.35, WARM, 26);
+    k.light(0.35, 1.75, 1.7, WARM, 22);
   },
   hawkerCart(k) {
     k.box(k.flat, TIMBER, 0, 0, 0.32, 0.86, 0.86, 0.46);
@@ -357,15 +372,15 @@ const MAKERS: Readonly<Record<FurnitureKind, Maker>> = {
     for (let i = 0; i < 6; i++) k.loft(k.gloss, i % 3 === 2 ? 0x9a1c14 : 0x8a4212, hw - 3.3 + i * 0.34, back + 0.2, [[1.5, 0.05, 0.05, -0.05], [1.6, 0.1, 0.09, -0.09], [1.78, 0.075, 0.07, -0.07], [1.96, 0.02, 0.02, -0.02]]);
     for (const sx of SIDES) k.cyl(0x505458, sx * (hw - 0.05), hd - 0.05, 0, 2.3, 0.035, 6);
     awning(k, hw + 0.25, -hd - 0.05, hd + 0.5, 2.72, 2.26, 0x2e6a4a, 0x2a6044);
-    for (const sx of SIDES) k.box(k.glow, TUBE, sx * hw * 0.5, 0.3, 2.22, 2.26, 0.6, 0.025, 5, true);
+    for (const sx of SIDES) k.box(k.glow, TUBE, sx * hw * 0.5, 0.3, 2.22, 2.26, 0.6, 0.025, 2.4, true);
     for (const x of [-hw * 0.7, 0, hw * 0.7]) redLamp(k, x, back + 0.35, 1.94, 0.35);
-    k.light(0, 2.9, hd + 0.6, TUBE, 80);
+    k.light(0, 2.0, hd + 1.8, TUBE, 48);
   },
   tableSet(k, f) {
     // Folding round table: laminate top, chrome rim, crossed legs; bowls, chopsticks, a beer bottle or two.
     const r = mulberry32(Math.round(f.x * 31 + f.z * 17) >>> 0);
-    k.cyl(0xb0b4b8, 0, 0, 0.715, 0.75, 0.56, 18, k.gloss);
-    k.cyl(0xc8b89a, 0, 0, 0.75, 0.762, 0.545, 18);
+    k.cyl(0xb0b4b8, 0, 0, 0.715, 0.75, 0.56, 28, k.gloss);
+    k.cyl(0xc8b89a, 0, 0, 0.75, 0.762, 0.545, 28);
     for (const sx of SIDES) for (const sz of SIDES) k.box(k.flat, STEEL, sx * 0.24, sz * 0.24, 0, 0.72, 0.016, 0.016);
     for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
       stool(k, sx * 0.74, sz * 0.74, pickFrom(r, [0xb82a22, 0x2a62a8, 0xb82a22, 0x2f8a4a]));

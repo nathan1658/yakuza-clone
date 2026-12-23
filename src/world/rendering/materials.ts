@@ -50,13 +50,14 @@ function reflecting(shader: Shader, u: WorldUniforms): void {
  * fronts and roller shutters from uv (metres) and data = (style, seed, grit,
  * wall top). Nothing is textured, so it costs no atlas and never tiles.
  */
-function facadeMaterial(): MeshLambertMaterial {
+function facadeMaterial(u: WorldUniforms): MeshLambertMaterial {
   const m = new MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = u.uTime;
     passData(shader, 'vFacade');
-    shader.vertexShader = after(shader.vertexShader, 'begin_vertex', 'vFacadeUv = uv;');
-    shader.vertexShader = `varying vec2 vFacadeUv;\n${shader.vertexShader}`;
-    shader.fragmentShader = `varying vec4 vFacade;\nvarying vec2 vFacadeUv;\nvarying vec3 vWorldPos;\n${NOISE_GLSL}\n${FACADE_FRAGMENT}\n${shader.fragmentShader}`;
+    shader.vertexShader = after(shader.vertexShader, 'begin_vertex', 'vFacadeUv = uv;\nvFacadeN = normal;');
+    shader.vertexShader = `varying vec2 vFacadeUv;\nvarying vec3 vFacadeN;\n${shader.vertexShader}`;
+    shader.fragmentShader = `uniform float uTime;\nvarying vec4 vFacade;\nvarying vec2 vFacadeUv;\nvarying vec3 vFacadeN;\nvarying vec3 vWorldPos;\n${NOISE_GLSL}\n${FACADE_FRAGMENT}\n${shader.fragmentShader}`;
     shader.fragmentShader = after(shader.fragmentShader, 'color_fragment', 'vec3 facadeEmissive = facade(diffuseColor.rgb);');
     shader.fragmentShader = after(shader.fragmentShader, 'emissivemap_fragment', 'totalEmissiveRadiance += facadeEmissive;');
   };
@@ -123,7 +124,7 @@ function waterMaterial(u: WorldUniforms): MeshStandardMaterial {
 
 export function createMaterials(u: WorldUniforms, env: Texture | null): Record<MatKey, Material> {
   return {
-    facade: facadeMaterial(),
+    facade: facadeMaterial(u),
     flat: new MeshLambertMaterial({ vertexColors: true }),
     // Car paint, window glass and steel: they carry the neon on their curves.
     gloss: new MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0.15, envMap: env, envMapIntensity: 1.1 }),

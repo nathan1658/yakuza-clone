@@ -77,6 +77,14 @@ export class MeshBuilder {
     return this;
   }
 
+  /** Quad with a normal per corner, counter-clockwise from the front. */
+  facet(p: ReadonlyArray<readonly [number, number, number]>, n: ReadonlyArray<readonly [number, number, number]>): this {
+    const i = this.vertexCount;
+    for (let k = 0; k < 4; k++) this.vertex(...p[k]!, ...n[k]!, k === 1 || k === 2 ? 1 : 0, k > 1 ? 1 : 0);
+    this.idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
+    return this;
+  }
+
   /**
    * Vertical wall from (x0,z0) to (x1,z1), seen from the side it faces
    * ((x0,z0) on the viewer's left). uv is in metres: u along the wall from

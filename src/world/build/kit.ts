@@ -67,6 +67,14 @@ export class Kit {
     m.color(hex, scale).quad(...w[0]!, ...w[1]!, ...w[2]!, ...w[3]!);
   }
 
+  /** Quad with its own normals, colour already set: one facet of a curved skin (hull.ts). */
+  face(m: MeshBuilder, pts: ReadonlyArray<readonly [number, number, number]>, normals: ReadonlyArray<readonly [number, number, number]>): void {
+    m.facet(
+      pts.map(([lx, y, lz]) => [this.x(lx, lz), y, this.z(lx, lz)] as const),
+      normals.map(([nx, ny, nz]) => [nx * this.c + nz * this.s, ny, -nx * this.s + nz * this.c] as const),
+    );
+  }
+
   /** Both faces of a thin sheet (cloth, paper, canvas). */
   sheet(m: MeshBuilder, hex: number, pts: ReadonlyArray<readonly [number, number, number]>): void {
     this.quad(m, hex, pts);
