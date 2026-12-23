@@ -5,6 +5,7 @@
  */
 import { Vector3 } from 'three';
 import type { HotspotDef, LocationId, WorldLocation } from '../../core/types';
+import { DANCE, RING } from './layout';
 
 const HALF_PI = Math.PI / 2;
 
@@ -36,6 +37,11 @@ export const LOCATIONS: Readonly<Record<LocationId, WorldLocation>> = {
   hennessy_film: L(10.4, 31, Math.PI),
   substory_pager: L(-40, 22.6, 0),
   substory_debt: L(-118, 20.4, 0),
+  percy_laundry: L(-57.6, -73.4, -HALF_PI),
+  typhoon_dance: L(DANCE.x, DANCE.z, Math.PI),
+  typhoon_dice: L(-116.5, -151.2, Math.PI),
+  typhoon_ring: L(RING.x, RING.z, -HALF_PI),
+  hennessy_photo: L(43.8, 20.6, Math.PI),
 };
 
 const HOTSPOT_RADIUS = 1.6;

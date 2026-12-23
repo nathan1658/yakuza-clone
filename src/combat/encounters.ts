@@ -45,7 +45,9 @@ export interface EncounterDef {
 
 const goon = (hp: number, weapon?: WeaponKind): EnemySpec => ({ archetype: 'goon', hp, weapon });
 const knifer = (hp: number): EnemySpec => ({ archetype: 'knifer', hp });
+const collector = (hp: number, weapon?: WeaponKind): EnemySpec => ({ archetype: 'collector', hp, weapon });
 const bruiser = (hp: number): EnemySpec => ({ archetype: 'bruiser', hp });
+const minder = (spec: EnemySpec): EnemySpec => ({ ...spec, name: '睇場' });
 const stuntman = (spec: EnemySpec): EnemySpec => ({ ...spec, name: '武師' });
 
 export const ENCOUNTERS: Readonly<Record<EncounterId, EncounterDef>> = {
@@ -161,14 +163,43 @@ export const ENCOUNTERS: Readonly<Record<EncounterId, EncounterDef>> = {
     id: 'substory_debt',
     location: 'substory_debt',
     arenaRadius: 12,
-    waves: [[
-      { archetype: 'collector', hp: 90, weapon: 'beer_bottle' },
-      { archetype: 'collector', hp: 90, weapon: 'wooden_stool' },
-    ]],
+    waves: [[collector(90, 'beer_bottle'), collector(90, 'wooden_stool')]],
     reward: 500,
     isBoss: false,
     toast: '收數佬嚟找數',
     aggression: 1.15,
+  },
+  substory_dice: {
+    id: 'substory_dice',
+    location: null,
+    arenaRadius: 11,
+    waves: [
+      [collector(90), collector(90, 'beer_bottle')].map(minder),
+      [bruiser(220), goon(80, 'folding_chair')].map(minder),
+    ],
+    waveToasts: ['大隻佬都起身喇！'],
+    reward: 400,
+    isBoss: false,
+    toast: '骰王明嘅睇場埋身！',
+    spawnRing: [3, 6],
+    aggression: 1.15,
+  },
+  substory_ring: {
+    id: 'substory_ring',
+    location: 'typhoon_ring',
+    // Inside the ropes.
+    arenaRadius: 8,
+    waves: [
+      [{ archetype: 'boxer', hp: 110, name: '拳館虎仔' }, { archetype: 'boxer', hp: 110, name: '拳館細威' }],
+      [{ archetype: 'bruiser', hp: 280, name: '碼頭大隻榮' }],
+      [{ archetype: 'thai', hp: 540 }],
+    ],
+    waveToasts: ['第二場：碼頭大隻榮！一拳可以打冧條船！', '決賽：七屆擂主，鐵膝阿泰！'],
+    reward: 0,
+    isBoss: true,
+    toast: '第一場：拳館孖寶，一次過打兩個！',
+    spawnRing: [3, 5],
+    aggression: 1.1,
   },
   random_street: {
     id: 'random_street',

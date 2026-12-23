@@ -1,7 +1,7 @@
 import './ui.css';
 import type {
-  DialogueLineView, GameContext, GameEvents, GameSystem, GameTime, InputAction, IUIManager, KaraokeResult, KaraokeSong,
-  PauseTabId, ShopId, ZoneId,
+  DialogueLineView, DiceResult, DiceTable, GameContext, GameEvents, GameSystem, GameTime, InputAction, IUIManager, KaraokeResult, KaraokeSong,
+  PauseTabId, PhotoAim, PhotoResult, PhotoSubject, ShopId, TaskView, ZoneId,
 } from '../core/types';
 import type { Host } from './Host';
 import { ModalStack } from './Modal';
@@ -18,11 +18,14 @@ import { LockReticle } from './hud/LockReticle';
 import { Minimap } from './hud/Minimap';
 import { ObjectivePanel } from './hud/ObjectivePanel';
 import { StatusPanel } from './hud/StatusPanel';
+import { TaskPanel } from './hud/TaskPanel';
 import { TouchControls } from './hud/TouchControls';
 import { Waypoint } from './hud/Waypoint';
 import { DialogueBox } from './modal/DialogueBox';
+import { DiceStall } from './modal/DiceStall';
 import { KaraokeStage } from './modal/KaraokeStage';
 import { PauseMenu } from './modal/PauseMenu';
+import { PhotoFinder } from './modal/PhotoFinder';
 import { QTEPrompt } from './modal/QTEPrompt';
 import { ShopMenu } from './modal/ShopMenu';
 import { ChapterCard } from './overlay/ChapterCard';
@@ -51,6 +54,7 @@ interface Parts {
   readonly touch: TouchControls;
   readonly status: StatusPanel;
   readonly objective: ObjectivePanel;
+  readonly task: TaskPanel;
   readonly minimap: Minimap;
   readonly boss: BossBar;
   readonly prompt: InteractPrompt;
@@ -73,6 +77,8 @@ interface Parts {
   readonly dialogue: DialogueBox;
   readonly qte: QTEPrompt;
   readonly karaoke: KaraokeStage;
+  readonly dice: DiceStall;
+  readonly photo: PhotoFinder;
   readonly nameCard: NameCard;
   readonly skip: SkipHint;
   readonly shop: ShopMenu;
@@ -144,7 +150,7 @@ export class UIManager implements IUIManager, GameSystem, Host {
     const dt = time.realDt;
     this.clock.tick(dt);
     this.modals.update(dt, input);
-    p.skip.update(dt, input, this.modals.has(p.karaoke) || !state.is('cutscene'));
+    p.skip.update(dt, input, [p.karaoke, p.dice, p.photo].some((m) => this.modals.has(m)) || !state.is('cutscene'));
     if (this.modals.empty && state.is('freeRoam', 'combat')) this.menuHotkeys(p);
     if (debug.enabled && take(input, 'debug')) p.debug.toggle();
     this.hudOn = this.hudAllowed && state.is('freeRoam', 'combat');
@@ -159,7 +165,7 @@ export class UIManager implements IUIManager, GameSystem, Host {
     p.questBanner.update(this.hudOn);
     if (this.hudOn) {
       p.status.update();
-      p.objective.update();
+      p.objective.update(p.task.active);
     }
     p.debug.update(dt);
   }
@@ -230,6 +236,18 @@ export class UIManager implements IUIManager, GameSystem, Host {
 
   playKaraoke(song: KaraokeSong): Promise<KaraokeResult> {
     return this.p.karaoke.start(song);
+  }
+
+  playDice(table: DiceTable): Promise<DiceResult> {
+    return this.p.dice.start(table);
+  }
+
+  playPhoto(subject: PhotoSubject, aim: PhotoAim): Promise<PhotoResult | null> {
+    return this.p.photo.start(subject, aim);
+  }
+
+  setTask(task: TaskView | null): void {
+    this.p.task.set(task);
   }
 
   showNameCard(name: string, title: string, nameEn: string, durationSec?: number): Promise<void> {
@@ -308,6 +326,7 @@ export class UIManager implements IUIManager, GameSystem, Host {
       combo: new ComboCounter(hud),
       status: new StatusPanel(hud, ctx),
       objective: new ObjectivePanel(hud, ctx),
+      task: new TaskPanel(hud),
       minimap: new Minimap(hud, ctx),
       boss: new BossBar(hud),
       toasts: new Toasts(root, clock),
@@ -323,6 +342,8 @@ export class UIManager implements IUIManager, GameSystem, Host {
       nameCard: new NameCard(root, clock),
       skip: new SkipHint(root),
       karaoke: new KaraokeStage(this, root),
+      dice: new DiceStall(this, root),
+      photo: new PhotoFinder(this, root),
       qte: new QTEPrompt(this, root),
       shop: new ShopMenu(this, root),
       controls,

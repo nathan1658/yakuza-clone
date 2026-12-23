@@ -48,6 +48,52 @@ export const OBJECTS = {
       tone(k, 0.14, { freq: f * 0.9, type: 'triangle', peak: 0.25, decay: 0.08 });
     },
   },
+  /** Three dice rattling round a china bowl under its lid. */
+  dice_shake: {
+    dur: 0.95, level: 0.65, variants: 2,
+    render(k) {
+      const bowl = room(k, 0.25, 0.25);
+      for (let i = 0; i < 15; i++) {
+        const at = i * 0.055 + vary(k, 0, 0.02);
+        ring(bowl, at, vary(k, 1700, 2600), [1, 1.51, 2.32], vary(k, 0.2, 0.5), 0.035);
+        hiss(bowl, at, { freq: 3800, q: 2, peak: 0.25, decay: 0.012 });
+      }
+      ring(k, 0.86, 1150, [1, 2.7, 4.3], 0.4, 0.07);
+    },
+  },
+  dice_land: {
+    dur: 0.6, level: 0.65, variants: 3,
+    render(k) {
+      let at = 0;
+      for (let i = 0; i < 6; i++) {
+        ring(k, at, vary(k, 1300, 1900), [1, 1.6, 2.4], 0.6 / (1 + i * 0.6), 0.03);
+        tone(k, at, { freq: vary(k, 240, 320), to: 140, peak: 0.5 / (1 + i), decay: 0.04 });
+        at += vary(k, 0.05, 0.1);
+      }
+    },
+  },
+  /** Mirror up, curtain across, mirror down, and a thumb on the winder. */
+  camera_shutter: {
+    dur: 0.75, level: 0.7,
+    render(k) {
+      hiss(k, 0, { type: 'highpass', freq: 2200, peak: 0.9, decay: 0.012 });
+      tone(k, 0, { freq: 420, to: 180, peak: 0.6, decay: 0.03 });
+      hiss(k, 0.055, { freq: 3400, q: 1.4, peak: 0.8, decay: 0.03 });
+      tone(k, 0.075, { freq: 300, to: 120, peak: 0.5, decay: 0.04 });
+      for (let i = 0; i < 9; i++) hiss(k, 0.32 + i * 0.03, { freq: 2600 + i * 90, q: 7, peak: 0.28, decay: 0.01 });
+    },
+  },
+  /** The bell at ringside, struck three times by somebody enjoying himself. */
+  ring_bell: {
+    dur: 2.1, level: 0.75,
+    render(k) {
+      const r = room(k, 1.2, 0.15);
+      for (const at of [0, 0.24, 0.48]) {
+        hiss(r, at, { freq: 4200, q: 3, peak: 0.5, decay: 0.012 });
+        ring(r, at, 1560, [1, 1.504, 2.31, 3.42, 4.6], 0.5, 1.35);
+      }
+    },
+  },
   bottle_smash: {
     dur: 0.9, level: 0.8, variants: 2,
     render(k) {

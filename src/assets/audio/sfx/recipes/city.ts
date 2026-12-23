@@ -1,4 +1,4 @@
-import { drive, filter, held, hiss, ring, room, scatter, tone, tremolo, vary, voice } from '../kit';
+import { drive, filter, held, hiss, ring, room, scatter, sweep, tone, tremolo, vary, voice } from '../kit';
 import type { Kit, RecipeBook } from '../types';
 import type { FORMANTS } from '../../synth/nodes';
 
@@ -55,6 +55,18 @@ export const CITY = {
         hiss(r, at, { freq: 3000, q: 4, peak: 0.4, decay: 0.01 });
         ring(r, at, vary(k, 1030, 1070), [1, 2.02, 2.93, 4.16], 0.6, 1.3);
       }
+    },
+  },
+  /** A cat with an opinion: the vowel opens and closes while the pitch climbs and falls. */
+  cat_meow: {
+    dur: 0.95, level: 0.6, variants: 3,
+    render(k) {
+      const f = vary(k, 520, 660);
+      const len = vary(k, 0.42, 0.62);
+      const open = sweep(k, 'bandpass', 0, 900, 2600, len * 0.45, 1.6);
+      voice(open, 0, { vowel: 'e', f0: f * 0.82, to: f * 1.25, peak: 0.5, attack: 0.05, decay: len * 0.45, q: 5 });
+      voice(k, len * 0.28, { vowel: 'a', f0: f * 1.22, to: f * 0.78, peak: 0.8, attack: 0.09, decay: len, q: 7 });
+      tone(k, len * 0.2, { freq: f * 1.2, to: f * 0.8, glide: len, type: 'triangle', peak: 0.22, attack: 0.08, decay: len });
     },
   },
   car_horn: {

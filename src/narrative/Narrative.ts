@@ -11,13 +11,16 @@ import { Clock } from './Clock';
 import { isSceneId } from './cutscene/scenes';
 import type { DialogueGraph, FlagValue } from './dialogue/types';
 import type { QuestChange } from './QuestLog';
+import { Activities } from './runtime/Activities';
 import { Banter } from './runtime/Banter';
 import { Barks } from './runtime/Barks';
+import { CatHunt } from './runtime/CatHunt';
 import { Companion, companionOf } from './runtime/Companion';
 import { giveItem, makeEnv, type Rt } from './runtime/Env';
 import { registerHotspots } from './runtime/Hotspots';
 import { Markers } from './runtime/Markers';
 import { Npcs } from './runtime/Npcs';
+import { registerPhotoSpots } from './runtime/PhotoSpots';
 import { anchor } from './runtime/place';
 import { Session } from './runtime/Session';
 import { liveTalkState, registerTalk } from './runtime/Talk';
@@ -26,9 +29,12 @@ import { DIALOGUES, type DialogueId } from './scripts/index';
 import { beatDef, type ChapterNo } from './story/beats';
 import { CHAPTERS, chapterSkipPlan, type SkipPlan } from './story/chapters';
 import { Director } from './story/Director';
+import { OUT_FLAGS } from './story/sideQuests';
 import { StoryState } from './StoryState';
 
-type Parts = { rt: Rt; npcs: Npcs; companion: Companion; markers: Markers; director: Director; barks: Barks; banter: Banter };
+type Parts = {
+  rt: Rt; npcs: Npcs; companion: Companion; markers: Markers; director: Director; barks: Barks; banter: Banter; cat: CatHunt;
+};
 
 function isDialogueId(id: string): id is DialogueId {
   return Object.hasOwn(DIALOGUES, id);
@@ -50,14 +56,15 @@ export class Narrative implements INarrative, GameSystem {
   init(): void {
     const { ctx } = this;
     const story = new StoryState((c) => this.onQuestChange(c));
-    const rt: Rt = { ctx, story, clock: new Clock(), env: makeEnv(ctx, story), session: new Session() };
+    const rt: Rt = { ctx, story, clock: new Clock(), env: makeEnv(ctx, story), session: new Session(), acts: new Activities() };
     const npcs = new Npcs(rt, (id) => companionOf(story.beat, (k) => story.getFlag(k)) === id);
     const companion = new Companion(rt, npcs);
-    const markers = new Markers(rt, npcs);
+    const cat = new CatHunt(rt, () => this.resync());
+    const markers = new Markers(rt, npcs, cat);
     const talkState = liveTalkState(rt);
     const director = new Director(rt, npcs, companion, talkState, () => this.resync());
     const banter = new Banter(rt);
-    this.parts = { rt, npcs, companion, markers, director, barks: new Barks(rt, npcs, () => banter.talking), banter };
+    this.parts = { rt, npcs, companion, markers, director, barks: new Barks(rt, npcs, () => banter.talking), banter, cat };
     new Tutorial(rt);
     ctx.save.register(story);
     registerTalk(rt, npcs, talkState, (npc) => director.talk(npc), (npc) => companion.isFollowing(npc));
@@ -65,12 +72,15 @@ export class Narrative implements INarrative, GameSystem {
       vendor: (r, id) => director.vendor(r, id),
       arrived: () => companion.bring(),
     });
+    registerPhotoSpots(rt, (spot) => director.photo(spot));
   }
 
   update(time: GameTime): void {
-    const { rt, director, barks, banter } = this.p;
+    const { rt, director, barks, banter, cat } = this.p;
     rt.clock.tick(time.realDt);
+    rt.acts.tick(rt.ctx, time.dt);
     director.update();
+    cat.update(time.dt);
     banter.update();
     barks.update();
   }
@@ -80,6 +90,7 @@ export class Narrative implements INarrative, GameSystem {
     const { ctx, story, session } = rt;
     session.bump();
     story.reset();
+    this.p.cat.reset();
     const chapter = ctx.debug.chapter;
     if (chapter !== null) return this.skipTo(chapterSkipPlan(chapter));
     this.land(1, 'player_start');
@@ -93,7 +104,8 @@ export class Narrative implements INarrative, GameSystem {
     session.bump();
     director.chapterEnv(beatDef(story.beat).chapter, 0);
     director.regrant();
-    story.setFlag('auntie_out', false);
+    for (const f of OUT_FLAGS) story.setFlag(f, false);
+    this.p.cat.reset();
     ctx.ui.setLetterbox(false);
     ctx.ui.setHudVisible(true);
     ctx.entities.playerInputEnabled = true;

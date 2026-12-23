@@ -496,7 +496,7 @@ export class CameraRig implements ICameraRig, GameSystem {
     const t = ease(shot.ease, shot.duration > 0 ? seq.time / shot.duration : 1);
     this.evalShotPoint(shot.position, shot.toPosition, t, this.desiredPos);
     this.evalShotPoint(shot.lookAt, shot.toLookAt, t, this.desiredLook);
-    this.fovBase = shot.fov ?? BASE_FOV;
+    this.fovBase = (typeof shot.fov === 'function' ? shot.fov() : shot.fov) ?? BASE_FOV;
   }
 
   private updateShowcase(dt: number): void {

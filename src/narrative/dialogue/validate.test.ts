@@ -67,6 +67,7 @@ describe('dialogue graphs', () => {
   it('substory dialogues only touch their own quest', () => {
     const own: Record<string, string> = {
       debt: 'sub_debt', pager: 'sub_pager', film: 'sub_film', hunggar: 'sub_hunggar', karaoke: 'sub_karaoke',
+      delivery: 'sub_delivery', cat: 'sub_cat', tail: 'sub_tail', dice: 'sub_dice', photo: 'sub_photo', ring: 'sub_ring',
     };
     for (const [key, g] of graphs) {
       const quest = own[key.split('_')[0] as string];
@@ -118,7 +119,7 @@ describe('other script text', () => {
   });
 
   it('name cards say what the boss bar says', () => {
-    const boss = { shrimp: 'shrimp', auntie: 'auntie', tiger: 'tiger', fai: 'fai', crow: 'boss' } as const;
+    const boss = { shrimp: 'shrimp', auntie: 'auntie', tiger: 'tiger', fai: 'fai', crow: 'boss', thai: 'thai' } as const;
     for (const [card, archetype] of Object.entries(boss) as Array<[keyof typeof boss, (typeof boss)[keyof typeof boss]]>) {
       const { name, title, nameEn } = bossFor(archetype) ?? {};
       expect(NAME_CARDS[card], card).toEqual({ name, title, nameEn });

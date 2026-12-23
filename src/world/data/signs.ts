@@ -324,6 +324,11 @@ const LANDMARKS: readonly SignDef[] = [
     text: '卡拉OK', kind: 'neon', vertical: true, x: -70.9, y: 7.4, z: -70, yaw: 0, w: 1.3, h: 4.6, depth: 0.22,
     twoSided: true, mount: -1.1, color: 0x38e8ff, panel: 0x0c1216, mode: 'chaseY', font: 'sans', shape: 'board', power: 1, phase: 0.7,
   },
+  // 玲姐's laundry, over her rack at percy_laundry.
+  {
+    text: '玲姐洗衣', kind: 'box', vertical: false, x: -56.07, y: FASCIA_Y, z: -75.6, yaw: -HALF_PI, w: 4.2, h: 0.95,
+    depth: WALL_DEPTH, twoSided: false, mount: 0, color: 0x1c4ab0, panel: 0xf2ede0, mode: 'steady', font: 'sans', shape: 'board', power: 1, phase: 0,
+  },
   // The loan shark over substory_debt.
   {
     text: '大發財務', kind: 'box', vertical: false, x: -118, y: FASCIA_Y, z: 23.93, yaw: Math.PI, w: 3.6, h: 0.95,
@@ -331,12 +336,19 @@ const LANDMARKS: readonly SignDef[] = [
   },
 ];
 
+/** A board placed by hand flat on this lot's front: it says what the shop is, whatever else gets hung up beside it. */
+function over(s: SignDef, lot: Lot): boolean {
+  const { x0, x1, z0, z1 } = lot.rect;
+  return !lot.backdrop && !s.twoSided && s.x > x0 - 0.3 && s.x < x1 + 0.3 && s.z > z0 - 0.3 && s.z < z1 + 0.3;
+}
+
 function buildSigns(): SignDef[] {
   const out: SignDef[] = [...LANDMARKS];
   for (const lot of LOTS) {
     if (!lot.front) continue;
     const rng = mulberry32(hashString(`sign:${lot.id}`));
     const f = faceOf(lot, lot.front);
+    const own = LANDMARKS.find((s) => over(s, lot));
     if (lot.style === 'tong' || lot.style === 'low') {
       projecting(out, lot, f, rng);
       fascia(out, lot, f, rng);
@@ -344,6 +356,7 @@ function buildSigns(): SignDef[] {
       bigBoard(out, lot, f, rng);
       if (rng() < 0.6) fascia(out, lot, f, rng);
     }
+    if (own) SHOP_NAMES.set(lot.id, own.text);
   }
   return out;
 }

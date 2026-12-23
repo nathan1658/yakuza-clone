@@ -355,7 +355,8 @@ export interface CameraShot {
   /** Optional second position/lookAt to interpolate towards over `duration` (dolly). */
   toPosition?: Vec3Source;
   toLookAt?: Vec3Source;
-  fov?: number;
+  /** Degrees, or read every frame (a zoom lens). */
+  fov?: number | (() => number);
   duration: number;
   ease?: EaseName;
   /** If true, duration is measured in real time (ignores bullet time). Default true. */
@@ -400,11 +401,12 @@ export type SfxId =
   | 'ui_move' | 'ui_confirm' | 'ui_cancel' | 'ui_open' | 'ui_close' | 'dialogue_blip'
   | 'money' | 'eat' | 'drink' | 'save' | 'payphone_ring' | 'payphone_pickup' | 'pager_beep'
   | 'tram_bell' | 'car_horn' | 'table_flip' | 'glass_break' | 'crowd_gasp' | 'crowd_cheer'
-  | 'boss_roar' | 'chapter_sting' | 'quest_complete' | 'enemy_alert' | 'knife_slash';
+  | 'boss_roar' | 'chapter_sting' | 'quest_complete' | 'enemy_alert' | 'knife_slash'
+  | 'cat_meow' | 'dice_shake' | 'dice_land' | 'camera_shutter' | 'ring_bell';
 
 export type MusicId =
   | 'none' | 'title' | 'explore_night' | 'explore_harbour' | 'tension'
-  | 'combat_street' | 'combat_duel' | 'combat_boss' | 'victory' | 'ending' | 'karaoke';
+  | 'combat_street' | 'combat_duel' | 'combat_boss' | 'victory' | 'ending' | 'karaoke' | 'chacha';
 
 export interface PlaySfxOptions {
   /** World position for 3D panning/attenuation. Omit for 2D (UI) sounds. */
@@ -481,7 +483,12 @@ export type LocationId =
   | 'percy_karaoke'           // outside 金曲卡拉OK, by the street machine
   | 'hennessy_film'           // 陳導's film set in the lane off Hennessy Road
   | 'substory_pager'          // where the lost pager lies
-  | 'substory_debt';          // where the debt collectors lurk
+  | 'substory_debt'           // where the debt collectors lurk
+  | 'percy_laundry'           // where 玲姐 waits, across from the karaoke
+  | 'typhoon_dance'           // the lit corner of the promenade where people dance at night
+  | 'typhoon_dice'            // 骰王明's folding table
+  | 'typhoon_ring'            // centre of the roped-off ring on the promenade
+  | 'hennessy_photo';         // 阿樂 with a tripod, looking up at the signs
 
 export interface WorldLocation {
   position: Vector3;
@@ -583,6 +590,8 @@ export interface IWorld {
   getSpawnPoints(center: Vector3, minR: number, maxR: number, count: number): Vector3[];
   /** Is this XZ point walkable (not inside a building / water)? */
   isWalkable(position: Vector3): boolean;
+  /** Where the trams are right now (live vectors, y = 0 at the middle of each car). */
+  getTrams(): readonly Vector3[];
   addTrigger(def: TriggerDef): void;
   removeTrigger(id: string): void;
   setWeather(weather: WeatherKind, transitionSec?: number): void;
@@ -651,7 +660,7 @@ export type AnimClip =
   | 'combatIdle' | 'combatWalkF' | 'combatWalkB' | 'combatWalkL' | 'combatWalkR'
   // social / ambient
   | 'talk' | 'talkAngry' | 'listen' | 'nod' | 'shrug' | 'point' | 'bow' | 'crossArms'
-  | 'eat' | 'drink' | 'phone' | 'cheer' | 'cower' | 'flee' | 'lean' | 'smoke' | 'vendorIdle' | 'taunt' | 'sitGround' | 'sing'
+  | 'eat' | 'drink' | 'phone' | 'cheer' | 'cower' | 'flee' | 'lean' | 'smoke' | 'vendorIdle' | 'taunt' | 'sitGround' | 'sing' | 'dance'
   // attacks (impactAt required)
   | 'jab' | 'cross' | 'hook' | 'uppercut' | 'frontKick' | 'roundhouse' | 'spinKick'
   | 'heavyPunch' | 'rushPunch' | 'stomp' | 'dropKick'
@@ -660,6 +669,8 @@ export type AnimClip =
   // 詠春 / 洪拳 (idle stances loop; the rest are attacks)
   | 'wcIdle' | 'wcPunchL' | 'wcPunchR' | 'wcElbow' | 'wcPalm' | 'wcKick' | 'wcFlurry'
   | 'hgIdle' | 'hgClawR' | 'hgClawL' | 'hgTwin' | 'hgHammer' | 'hgSweep' | 'hgTiger'
+  // 泰拳 (only the ring champion's)
+  | 'mtIdle' | 'mtLowKick' | 'mtKnee'
   // defence / movement
   | 'guard' | 'guardHit' | 'parry' | 'kipUp' | 'dodgeF' | 'dodgeB' | 'dodgeL' | 'dodgeR'
   // reactions
@@ -702,9 +713,10 @@ export interface ICharacterRig {
 }
 
 export type HairStyle = 'long' | 'short' | 'slick' | 'bald' | 'spiky' | 'perm' | 'bun' | 'crew';
-export type TopStyle = 'tshirt' | 'shirt' | 'hawaiian' | 'tank' | 'jacket' | 'leather' | 'suit' | 'apron' | 'vest' | 'singlet';
+export type TopStyle = 'tshirt' | 'shirt' | 'hawaiian' | 'tank' | 'jacket' | 'leather' | 'suit' | 'apron' | 'vest' | 'singlet'
+  | 'bare';  // stripped to the waist, for the ring
 export type BottomStyle = 'jeans' | 'slacks' | 'shorts' | 'skirt';
-export type Accessory = 'sunglasses' | 'goldChain' | 'cigarette' | 'watch' | 'headband' | 'tattooArms' | 'earring' | 'glasses' | 'cap';
+export type Accessory = 'sunglasses' | 'goldChain' | 'cigarette' | 'watch' | 'headband' | 'tattooArms' | 'earring' | 'glasses' | 'cap' | 'wraps';
 
 export interface CharacterAppearance {
   /** Metres, typical 1.60–1.90. */
@@ -739,6 +751,11 @@ export type AppearancePreset =
   | 'chaChaanTengBoss' | 'newsstandUncle'
   | 'fishermanUncle' // 蝦叔
   | 'debtor' | 'pagerOwner'
+  | 'laundryLady' | 'laundryMan'                    // 玲姐 and 阿炳, thirty years of folding other people's shirts
+  | 'diceDealer'   // 骰王明: brown suit, gold chain, quick hands
+  | 'photographer' // 阿樂: lens vest, never looks where he is walking
+  | 'promoter'     // 肥波: a ringside man
+  | 'boxerA' | 'boxerB' | 'thaiBoxer'
   | 'pedestrian';  // randomised civilian
 
 export interface CombatStats {
@@ -851,6 +868,28 @@ export interface CharacterSpawnDef {
   idleClip?: AnimClip;
 }
 
+/** Things he can be seen carrying in his left hand (the right one is for weapons). */
+export type CarryKind = 'takeaway' | 'camera';
+
+export type CatPose = 'stand' | 'sit' | 'crouch' | 'groom' | 'sleep';
+
+/** A street cat: walks, runs, sits, washes. Nothing collides with it. */
+export interface ICat {
+  readonly id: string;
+  readonly position: Vector3;
+  facing: number;
+  /** What it does while it isn't going anywhere. */
+  pose: CatPose;
+  /** On its way somewhere. */
+  readonly moving: boolean;
+  /** Along `path` at `speed` m/s; replaces whatever it was doing. */
+  go(path: readonly Vector3[], speed: number): void;
+  stop(): void;
+  teleport(position: Vector3, yaw?: number): void;
+  /** Turn its head to someone (null lets it look where it likes). */
+  watch(target: Vector3 | null): void;
+}
+
 /**
  * The ENTITIES module owns: rigs + procedural animation, Character, the
  * PlayerController (the ONLY reader of gameplay input: move/sprint/attacks/
@@ -870,6 +909,16 @@ export interface IEntityManager {
   queryRadius(center: Vector3, radius: number, filter?: { role?: CharacterRole; faction?: Faction; alive?: boolean }): ICharacter[];
   /** Ambient crowd density 0..1 (pedestrians flee automatically during combat). */
   setPedestrianDensity(density: number): void;
+  /**
+   * The passer-by within `radius` of `at` who was just walked into, if any: he
+   * stumbles aside and says so. The same one isn't returned again for a moment.
+   */
+  bump(at: Vector3, radius: number): Vector3 | null;
+  /** Put something in the player's left hand (null: empty-handed again). */
+  carry(kind: CarryKind | null): void;
+  /** `coat` picks the fur: 0 = orange tabby, 1 = black, 2 = grey tabby, 3 = black and white. */
+  spawnCat(id: string, coat: number, position: Vector3, yaw?: number): ICat;
+  removeCat(id: string): void;
   /** Player can be moved by input only while this is true AND mode is freeRoam/combat. */
   playerInputEnabled: boolean;
 }
@@ -921,6 +970,8 @@ export type EncounterId =
   | 'train_hunggar'    // 魚蛋嬸 behind her cart: win = 洪拳
   | 'substory_film'    // the stunt team that isn't acting
   | 'substory_debt'    // 2 debt collectors
+  | 'substory_dice'    // 骰王明's minders, once he has been caught
+  | 'substory_ring'    // 海旁擂台: three bouts, the last one against 阿泰
   | 'random_street';   // territory random encounter (2-4 goons)
 
 export interface EncounterResult {
@@ -1117,7 +1168,7 @@ export type ItemId =
   | 'curry_fishball' | 'siu_mai' | 'cart_noodles' | 'egg_waffle' | 'pineapple_bun'
   | 'lemon_tea_iced' | 'milk_tea' | 'yuenyeung' | 'vitasoy' | 'beer'
   | 'typhoon_crab' | 'first_aid_plaster' | 'tiger_balm'
-  | 'pager_lost' | 'debt_iou';
+  | 'pager_lost' | 'debt_iou' | 'cat_treat' | 'old_camera';
 
 export type ShopId = 'shop_curry_fishball' | 'shop_cha_chaan_teng' | 'shop_newsstand' | 'shop_crab_boat';
 
@@ -1169,7 +1220,8 @@ export type QuestKind = 'main' | 'substory';
 
 export interface QuestMarker {
   id: string;
-  kind: 'main' | 'substory' | 'shop' | 'save' | 'taxi';
+  /** 'task' = where the job in hand wants him right now; it outranks everything else. */
+  kind: 'main' | 'task' | 'substory' | 'shop' | 'save' | 'taxi';
   position: Vector3;
   label?: string;
 }
@@ -1255,6 +1307,67 @@ export interface KaraokeResult {
   miss: number;
 }
 
+/** The job in hand, top right in place of the main objective while it lasts. */
+export interface TaskView {
+  titleZh: string;
+  /** What to do this moment. */
+  hintZh: string;
+  /** Seconds left, for jobs against the clock. */
+  timeSec?: number;
+  /** One gauge: 'good' is bad news when it runs out, 'bad' when it fills up. */
+  meter?: { labelZh: string; value: number; tone: 'good' | 'bad' };
+  /** So many done, of so many. */
+  count?: { done: number; total: number };
+}
+
+/** 魚蝦蟹: the six faces of the dice, in the order they lie on the cloth. */
+export type DiceFace = 'fish' | 'prawn' | 'crab' | 'rooster' | 'gourd' | 'coin';
+
+export interface DiceTable {
+  /** What he can lose. */
+  purse: number;
+  chip: number;
+  /** The first round (from 1) the dealer's hand slips; null = an honest table. */
+  cheatsFrom: number | null;
+}
+
+export interface DiceResult {
+  /** Won or lost, HK$. */
+  net: number;
+  rounds: number;
+  /** He saw the hand and grabbed it. */
+  caught: boolean;
+}
+
+/** One thing to photograph, as the viewfinder needs it. */
+export interface PhotoSubject {
+  titleZh: string;
+  /** The editor's note under the frame. */
+  noteZh: string;
+  /** Centre of what has to be in the picture, now (null: not here at the moment). */
+  at(): Vector3 | null;
+  /** Its half height in metres: how much of the frame it fills. */
+  size: number;
+}
+
+export interface PhotoAim {
+  /** Where he stands with the camera at his eye. */
+  eye: Vector3;
+  yaw: number;
+  pitch: number;
+  fov: number;
+}
+
+/** Below this the editor hands the picture back. */
+export const PHOTO_PASS = 55;
+
+export interface PhotoResult {
+  /** 0..100. */
+  score: number;
+  /** The picture itself (a data URL), when one was taken. */
+  image: string | null;
+}
+
 export interface DialogueLineView {
   /** Speaker display name, e.g. '山雞'. Empty string = narration. */
   speaker: string;
@@ -1295,6 +1408,16 @@ export interface IUIManager {
   runQTE(keys: InputAction[], windowSec: number): Promise<boolean>;
   /** The rhythm game: starts the song, shows lyrics and prompts, resolves when it is over. */
   playKaraoke(song: KaraokeSong): Promise<KaraokeResult>;
+  /** 魚蝦蟹 across the folding table: bets, bowl, dice. Resolves when he gets up. */
+  playDice(table: DiceTable): Promise<DiceResult>;
+  /**
+   * The viewfinder: look input swings `aim` (read it from the camera shot every
+   * frame), forward/back zooms, confirm takes the picture. Resolves with a
+   * keeper, or with null when he puts the camera down.
+   */
+  playPhoto(subject: PhotoSubject, aim: PhotoAim): Promise<PhotoResult | null>;
+  /** The job in hand on the HUD; call it every frame with what is true now. Null when it is over. */
+  setTask(task: TaskView | null): void;
   /** Freeze-frame introduction of someone who matters: big name, title, English line. */
   showNameCard(name: string, title: string, nameEn: string, durationSec?: number): Promise<void>;
   /** While set, holding cancel calls it once (cutscene skip). Null hides the hint. */

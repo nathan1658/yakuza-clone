@@ -17,6 +17,8 @@ const STEEL_GREEN = 0x3c5a48;
 const STEEL = 0x9aa0a4;
 const DARK = 0x1c1f22;
 const TIMBER = 0x6a4a30;
+const BAMBOO = 0xa88850;
+const BAMBOO_KNOT = 0x8a6c3c;
 const CANVAS = [0xa8302a, 0x2a5a8a, 0xc88a2a, 0x3a7a4a, 0xb8b0a0, 0x8a3a6a, 0x2a6a6a] as const;
 const GOODS = [0xc84a3a, 0x3a6ab8, 0xe0c040, 0xe8e8e0, 0x4a9a5a, 0xd87aa0, 0x2a2a2a, 0xe08a30] as const;
 const FRUIT = [0xe8891c, 0xc8281e, 0xe6c22c, 0x7ab03a, 0x8a3a6a, 0xd86a3a] as const;
@@ -516,7 +518,8 @@ const MAKERS: Readonly<Record<FurnitureKind, Maker>> = {
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2;
       const [sx, sz] = [Math.sin(a), Math.cos(a)];
-      for (let j = 0; j < 5; j++) k.box(k.flat, 0x8a6236, sx * (0.38 - j * 0.07), sz * (0.38 - j * 0.07), j * 0.23, 0.24 + j * 0.23, 0.026, 0.026);
+      for (const o of SIDES) k.strut(k.flat, 0x8a6236, [sx * 0.4 + sz * o * 0.02, 0, sz * 0.4 - sx * o * 0.02], [sx * 0.05 + sz * o * 0.05, 1.14, sz * 0.05 - sx * o * 0.05], 0.014);
+      k.strut(k.flat, 0x3a3c40, [sx * 0.24, 0.5, sz * 0.24], [0, 0.44, 0], 0.008);
     }
     k.cyl(0x3a3c40, 0, 0, 1.12, 1.24, 0.1, 10);
     k.box(k.gloss, 0x24262a, 0, 0, 1.24, 1.56, 0.1, 0.22);
@@ -530,7 +533,7 @@ const MAKERS: Readonly<Record<FurnitureKind, Maker>> = {
   filmLight(k) {
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2 + 0.5;
-      for (let j = 0; j < 3; j++) k.box(k.flat, 0x9aa0a4, Math.sin(a) * (0.3 - j * 0.11), Math.cos(a) * (0.3 - j * 0.11), j * 0.17, 0.18 + j * 0.17, 0.014, 0.014);
+      k.strut(k.flat, 0x9aa0a4, [Math.sin(a) * 0.34, 0, Math.cos(a) * 0.34], [0, 0.6, 0], 0.012);
     }
     k.cyl(0x9aa0a4, 0, 0, 0.4, 2.2, 0.022, 6);
     k.box(k.flat, 0x1a1c1e, 0, 0, 2.05, 2.6, 0.3, 0.12);
@@ -548,6 +551,165 @@ const MAKERS: Readonly<Record<FurnitureKind, Maker>> = {
     for (let i = 0; i < 4; i++) k.box(k.flat, i % 2 ? 0x101214 : 0xe8e4d8, 0.27 + i * 0.09, 0.05, 0.73, 0.78, 0.045, 0.014);
     k.box(k.flat, 0xe8e4d8, 0.4, 0.064, 0.5, 0.52, 0.14, 0.003);
     k.box(k.flat, 0xe8e4d8, 0.36, 0.064, 0.58, 0.6, 0.1, 0.003);
+  },
+  laundryRack(k, f) {
+    // Two rails of finished suits under polythene, parcels tied with string, the iron cooling on its board.
+    const hw = f.w / 2;
+    const r = mulberry32(0x1a0d);
+    for (const s of SIDES) {
+      k.cyl(STEEL, s * (hw - 0.05), -0.05, 0, 1.98, 0.018, 6);
+      k.box(k.flat, STEEL, s * (hw - 0.05), 0, 0, 0.03, 0.02, 0.32);
+    }
+    k.box(k.flat, STEEL, 0, -0.05, 1.95, 1.98, hw - 0.05, 0.016);
+    const n = 9;
+    for (let i = 0; i < n; i++) {
+      const x = -hw + 0.24 + i * 0.19;
+      const c = pickFrom(r, [0x1c2438, 0x34302c, 0xe8e4da, 0x5a2430, 0x2c4038, 0xb8b0a4]);
+      const len = 1.0 + r() * 0.3;
+      k.box(k.flat, STEEL, x, -0.05, 1.85, 1.95, 0.004, 0.004);
+      // Hung edge-on, shoulders across the rail; the polythene is a paler, glossier skin just outside.
+      k.loft(k.flat, c, x, -0.05, [[1.86 - len, 0.035, 0.2, -0.2], [1.68, 0.045, 0.21, -0.21], [1.8, 0.035, 0.17, -0.17], [1.85, 0.02, 0.05, -0.05]]);
+      if (i % 3) k.loft(k.gloss, 0xb8c4cc, x, -0.05, [[1.8 - len, 0.01, 0.225, -0.225], [1.72, 0.052, 0.225, -0.225], [1.86, 0.02, 0.1, -0.1]]);
+    }
+    k.box(k.flat, 0xf0e8d0, -hw + 1.0, 0.18, 1.3, 1.42, 0.16, 0.004);
+    k.box(k.flat, 0xc02020, -hw + 1.0, 0.186, 1.34, 1.38, 0.13, 0.003);
+    // The board, a shirt on it, brown paper parcels under.
+    const bx = hw - 0.6;
+    k.loft(k.flat, 0xd8d4c8, bx, 0.02, [[0.84, 0.48, 0.17, -0.17], [0.89, 0.48, 0.17, -0.17]]);
+    k.loft(k.flat, 0x8ab0d8, bx - 0.08, 0.02, [[0.89, 0.27, 0.14, -0.14], [0.9, 0.26, 0.13, -0.13]]);
+    for (const s of SIDES) {
+      k.sheet(k.flat, STEEL, [[bx + s * 0.32 - 0.02, 0, 0.12], [bx + s * 0.32 + 0.02, 0, 0.12], [bx - s * 0.2 + 0.02, 0.84, -0.08], [bx - s * 0.2 - 0.02, 0.84, -0.08]]);
+    }
+    k.loft(k.gloss, 0xc8ccd0, bx + 0.3, 0.02, [[0.89, 0.12, 0.06, -0.06], [0.94, 0.09, 0.045, -0.045]]);
+    k.box(k.flat, 0x1c1c20, bx + 0.32, 0.02, 0.99, 1.02, 0.08, 0.016);
+    k.box(k.flat, 0x1c1c20, bx + 0.39, 0.02, 0.93, 1.0, 0.012, 0.014);
+    for (let i = 0; i < 5; i++) {
+      const [x, y] = [bx - 0.28 + (i % 3) * 0.3, i < 3 ? 0 : 0.18];
+      k.box(k.flat, i % 2 ? 0xb08850 : 0xa07840, x + (i < 3 ? 0 : 0.14), 0.03, y, y + 0.17, 0.13, 0.15);
+      k.box(k.flat, 0xe8dcc0, x + (i < 3 ? 0 : 0.14), 0.03, y + 0.17, y + 0.174, 0.012, 0.15);
+      k.box(k.flat, 0xe8dcc0, x + (i < 3 ? 0 : 0.14), 0.03, y + 0.17, y + 0.174, 0.13, 0.012);
+    }
+    redLamp(k, 0.2, 0.25, 2.35);
+  },
+  diceTable(k, f) {
+    // A trestle, the cloth with its six pictures, the bowl upside down on its plate, a biscuit tin of money.
+    const [hw, hd] = [f.w / 2, f.d / 2];
+    for (const s of SIDES) {
+      k.sheet(k.flat, TIMBER, [[s * (hw - 0.2) - 0.03, 0, hd - 0.08], [s * (hw - 0.2) + 0.03, 0, hd - 0.08], [s * (hw - 0.2) + 0.03, 0.7, -hd + 0.2], [s * (hw - 0.2) - 0.03, 0.7, -hd + 0.2]]);
+      k.sheet(k.flat, TIMBER, [[s * (hw - 0.2) - 0.03, 0, -hd + 0.08], [s * (hw - 0.2) + 0.03, 0, -hd + 0.08], [s * (hw - 0.2) + 0.03, 0.7, hd - 0.2], [s * (hw - 0.2) - 0.03, 0.7, hd - 0.2]]);
+    }
+    k.box(k.flat, 0x7a5a38, 0, 0, 0.69, 0.72, hw, hd, 1, true);
+    k.box(k.flat, 0x1c5a3a, 0, 0.02, 0.72, 0.726, hw - 0.03, hd - 0.03);
+    // The cloth hangs over the front edge.
+    k.quad(k.flat, 0x1c5a3a, [[-hw + 0.03, 0.42, hd + 0.02], [hw - 0.03, 0.42, hd + 0.02], [hw - 0.03, 0.726, hd + 0.004], [-hw + 0.03, 0.726, hd + 0.004]]);
+    k.box(k.flat, 0xe8c040, 0, hd + 0.02, 0.43, 0.455, hw - 0.05, 0.003);
+    const picture = [0xd83a2a, 0xe87a3a, 0xd84a5a, 0x5ac07a, 0xe0b030, 0xe05a30];
+    for (let i = 0; i < 6; i++) {
+      const [x, z] = [-0.26 + (i % 3) * 0.26, i < 3 ? 0.02 : 0.24];
+      k.box(k.flat, 0xb8ae94, x, z, 0.726, 0.729, 0.115, 0.095);
+      k.ball(picture[i]!, x, 0.73, z, 0.05, 0.12);
+      k.box(k.flat, picture[i]!, x + 0.045, z, 0.729, 0.732, 0.022, 0.03);
+    }
+    k.cyl(0xe8e4dc, 0, -0.24, 0.726, 0.745, 0.12, 20, k.gloss);
+    k.loft(k.gloss, 0x2a4a9a, 0, -0.24, [[0.745, 0.085, 0.085, -0.085], [0.79, 0.075, 0.075, -0.075], [0.82, 0.045, 0.045, -0.045], [0.835, 0.045, 0.045, -0.045]]);
+    k.cyl(0xb03028, -hw + 0.18, -0.22, 0.726, 0.84, 0.085, 16, k.gloss);
+    for (let i = 0; i < 4; i++) k.box(k.flat, [0x7a9a6a, 0xb06a5a, 0x6a80a8, 0xa89050][i]!, -hw + 0.13 + i * 0.03, -0.22, 0.84, 0.87 + (i % 2) * 0.02, 0.006, 0.05);
+    for (const [x, z] of [[-0.42, 0.16], [-0.36, 0.2], [0.44, 0.1]] as const) k.cyl(0xd8dce0, x, z, 0.726, 0.734, 0.016, 10, k.gloss);
+    for (const s of SIDES) stool(k, s * (hw + 0.35), 0.25, s > 0 ? 0xb82a22 : 0x2a62a8);
+    // A hurricane lamp on the corner: his customers see his face, and the dice, last.
+    k.cyl(0x8a2a20, hw - 0.16, -0.24, 0.726, 0.78, 0.055, 12);
+    k.cyl(0xffd890, hw - 0.16, -0.24, 0.79, 0.88, 0.036, 10, k.glow);
+    k.cyl(0x8a2a20, hw - 0.16, -0.24, 0.89, 0.92, 0.05, 12);
+    k.light(0.1, 2.3, 1.2, WARM, 12);
+  },
+  boombox(k) {
+    // Twin-deck cassette player on a beer crate, spare tapes beside it.
+    k.box(k.flat, 0xc8a020, 0, 0, 0, 0.28, 0.25, 0.18);
+    k.box(k.flat, 0xb89018, 0, 0, 0.28, 0.56, 0.25, 0.18);
+    for (let y = 0; y < 2; y++) for (let i = 0; i < 4; i++) k.box(k.flat, 0x3a2c08, -0.17 + i * 0.113, 0.181, 0.07 + y * 0.28, 0.2 + y * 0.28, 0.035, 0.002);
+    k.loft(k.gloss, 0x9aa0a8, 0, 0.02, [[0.565, 0.33, 0.08, -0.07], [0.58, 0.34, 0.09, -0.08], [0.8, 0.34, 0.09, -0.08], [0.815, 0.33, 0.08, -0.07]]);
+    for (const s of SIDES) {
+      for (const [rad, hex, d] of [[0.088, 0x101114, 0.112], [0.066, 0x2c2e34, 0.116], [0.026, 0xb8bcc4, 0.12]] as const) k.flat.color(hex).wheel(k.x(s * 0.225, d - 0.004), 0.675, k.z(s * 0.225, d - 0.004), rad, 0.004, k.f.yaw + Math.PI / 2, 18);
+      k.box(k.flat, 0x14161a, s * 0.066, 0.112, 0.6, 0.68, 0.056, 0.003);
+      k.box(k.flat, 0xe8dcc0, s * 0.066, 0.116, 0.625, 0.655, 0.036, 0.002);
+      k.box(k.gloss, 0x9aa0a8, s * 0.27, 0, 0.815, 0.9, 0.014, 0.014);
+    }
+    k.box(k.gloss, 0x9aa0a8, 0, 0, 0.9, 0.925, 0.285, 0.016);
+    k.box(k.glow, 0xffa040, 0, 0.112, 0.71, 0.745, 0.11, 0.003, 1.6);
+    for (let i = 0; i < 5; i++) k.box(k.glow, i < 3 ? 0x50ff60 : 0xff5040, -0.08 + i * 0.022, 0.114, 0.76, 0.775, 0.007, 0.003, 3.4);
+    for (let i = 0; i < 4; i++) k.box(k.flat, [0xd8405a, 0x3a70c0, 0xe0c040, 0x50a070][i]!, 0.44, -0.02 + i * 0.004, i * 0.02, 0.018 + i * 0.02, 0.055, 0.035);
+  },
+  bulbPole(k) {
+    k.cyl(0x4a4c50, 0, 0, 0, 0.16, 0.15, 12);
+    k.cyl(BAMBOO, 0, 0, 0.16, 3.55, 0.032, 8);
+    for (let y = 0.7; y < 3.5; y += 0.55) k.cyl(BAMBOO_KNOT, 0, 0, y, y + 0.025, 0.038, 8);
+    k.light(0, 3.2, 0, 0xffc070, 16);
+  },
+  ringPost(k, f) {
+    // A pier timber stood in an oil drum full of cement, padded where a head would hit it.
+    const blue = f.x < 38 === f.z < -160;
+    k.cyl(blue ? 0x2a4a8a : 0x8a2a24, 0, 0, 0, 0.62, 0.29, 18);
+    for (const y of [0.02, 0.3, 0.58]) k.cyl(DARK, 0, 0, y, y + 0.035, 0.302, 18);
+    k.cyl(0x9a968c, 0, 0, 0.62, 0.635, 0.27, 18);
+    k.box(k.flat, 0x5a4430, 0, 0, 0.62, 3.72, 0.085, 0.085);
+    k.cyl(blue ? 0x2850b0 : 0xb82822, 0, 0, 0.72, 1.5, 0.15, 14);
+    for (const y of [0.86, 1.1, 1.34]) k.cyl(0xe0dcd0, 0, 0, y, y + 0.02, 0.154, 14);
+    k.box(k.flat, 0x1a1c1e, 0, 0, 3.4, 3.62, 0.2, 0.2);
+    k.ball(0xfff0d0, 0, 3.36, 0, 0.1, 1, k.glow, 6);
+    k.light(f.x < 38 ? 2.2 : -2.2, 3.3, f.z < -160 ? 2.2 : -2.2, 0xffe4b8, 95);
+  },
+  ringRope(k, f) {
+    // Three runs of trawler rope, sagging between lashings.
+    const n = Math.max(3, Math.round(f.w / 0.8));
+    const hw = f.w / 2;
+    for (const [i, y] of [0.5, 0.85, 1.2].entries()) {
+      const hex = [0xd8d0b8, 0xb83028, 0xd8d0b8][i]!;
+      for (let j = 0; j < n; j++) {
+        const [a, b] = [-hw + (j * f.w) / n, -hw + ((j + 1) * f.w) / n];
+        const sag = (x: number): number => y - 0.07 * (1 - (x / hw) ** 2);
+        k.strut(k.flat, hex, [a, sag(a), 0], [b, sag(b), 0], 0.021);
+      }
+    }
+    for (let x = -hw + 1.6; x < hw - 1; x += 1.6) k.box(k.flat, 0xa89c80, x, 0, 0.44, 1.18, 0.008, 0.03);
+  },
+  ringTable(k, f) {
+    // The bell, a spit bucket, the odds chalked up on a board.
+    const [hw, hd] = [f.w / 2, f.d / 2];
+    for (const s of SIDES) for (const z of SIDES) k.box(k.flat, STEEL, s * (hw - 0.06), z * (hd - 0.06), 0, 0.74, 0.016, 0.016);
+    k.box(k.flat, 0x7a2420, 0, 0, 0.74, 0.77, hw, hd, 1, true);
+    k.box(k.flat, 0x5a4030, -0.38, 0, 0.77, 0.8, 0.16, 0.12);
+    k.loft(k.gloss, 0xd0a848, -0.38, 0, [[0.82, 0.12, 0.12, -0.12], [0.87, 0.105, 0.105, -0.105], [0.91, 0.06, 0.06, -0.06], [0.93, 0.02, 0.02, -0.02]]);
+    k.box(k.flat, 0x3a2a1c, -0.2, 0.06, 0.785, 0.8, 0.09, 0.012);
+    k.box(k.flat, 0x14181a, 0.32, -0.1, 0.77, 1.4, 0.34, 0.016);
+    k.box(k.flat, TIMBER, 0.32, -0.1, 1.4, 1.43, 0.36, 0.02);
+    const rows = [0.24, 0.3, 0.18, 0.27];
+    for (const [i, w] of rows.entries()) {
+      k.box(k.flat, 0xe8e4d8, 0.32 - 0.3 + w / 2, -0.082, 1.28 - i * 0.12, 1.31 - i * 0.12, w / 2, 0.002);
+      k.box(k.flat, 0xf0c040, 0.56, -0.082, 1.27 - i * 0.12, 1.32 - i * 0.12, 0.045, 0.002);
+    }
+    k.cyl(0x3a5a8a, hw + 0.28, 0, 0, 0.3, 0.15, 14);
+    k.cyl(0x101418, hw + 0.28, 0, 0.27, 0.302, 0.135, 14);
+    for (let i = 0; i < 3; i++) k.cyl(0x2a5a28, 0.05 + i * 0.09, 0.18, 0.77, 0.98, 0.032, 8, k.gloss);
+  },
+  photoTripod(k) {
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + 0.4;
+      const [sx, sz] = [Math.sin(a), Math.cos(a)];
+      k.strut(k.gloss, 0xa8acb0, [sx * 0.38, 0, sz * 0.38], [sx * 0.2, 0.62, sz * 0.2], 0.009);
+      k.strut(k.gloss, 0x2a2c30, [sx * 0.23, 0.52, sz * 0.23], [sx * 0.03, 1.22, sz * 0.03], 0.014);
+      k.strut(k.flat, 0x6a6e74, [sx * 0.17, 0.72, sz * 0.17], [0, 0.66, 0], 0.005);
+      k.ball(0x101012, sx * 0.38, 0.014, sz * 0.38, 0.016);
+    }
+    k.cyl(0x2a2c30, 0, 0, 1.2, 1.36, 0.026, 8);
+    k.loft(k.gloss, 0xb8bcc0, 0, 0, [[1.36, 0.085, 0.034, -0.034], [1.375, 0.09, 0.038, -0.038], [1.4, 0.09, 0.038, -0.038]]);
+    k.box(k.flat, 0x17171a, 0, 0, 1.4, 1.46, 0.09, 0.037);
+    k.loft(k.gloss, 0xb8bcc0, 0, 0, [[1.46, 0.09, 0.038, -0.038], [1.48, 0.085, 0.034, -0.034], [1.485, 0.034, 0.03, -0.03], [1.515, 0.026, 0.026, -0.026]]);
+    k.box(k.flat, 0x101012, 0, 0.085, 1.385, 1.465, 0.04, 0.05);
+    k.box(k.gloss, 0x3a3468, 0, 0.136, 1.395, 1.455, 0.03, 0.002);
+    // His bag, and a flask of tea for the wait.
+    k.loft(k.flat, 0x5a4a30, 0.5, 0.1, [[0, 0.17, 0.11, -0.11], [0.2, 0.16, 0.1, -0.1], [0.26, 0.14, 0.05, -0.05]]);
+    k.cyl(0xa83028, 0.28, 0.24, 0, 0.24, 0.045, 12, k.gloss);
+    k.cyl(0xd8d8d0, 0.28, 0.24, 0.24, 0.29, 0.038, 12, k.gloss);
   },
 };
 

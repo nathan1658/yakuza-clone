@@ -113,7 +113,8 @@ export function registerHotspots(rt: Rt, run: (task: (r: Run) => Promise<void>) 
       label: hs.label || LABELS[hs.kind],
       radius: hs.radius,
       getPosition: () => hs.position,
-      isEnabled: () => hs.kind !== 'pickup' || pagerAvailable(rt),
+      // While a job is on (see Activities) nothing else can be started.
+      isEnabled: () => !rt.session.busy && (hs.kind !== 'pickup' || pagerAvailable(rt)),
       interact: () => run((r) => use(r, hs, hooks)),
     });
   }

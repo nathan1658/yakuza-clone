@@ -7,7 +7,7 @@ import { emptyTab, type PauseTabBuilder, type PauseTabEnv } from './pauseTab';
 
 /** Metres of street around the walkable district worth showing. */
 const VIEW = { minX: -132, minZ: -204, maxX: 132, maxZ: 74 };
-const ORDER: readonly QuestMarker['kind'][] = ['main', 'substory', 'taxi', 'save', 'shop'];
+const ORDER: readonly QuestMarker['kind'][] = ['task', 'main', 'substory', 'taxi', 'save', 'shop'];
 
 let art: MinimapArt | null = null;
 let artOf: MinimapData | null = null;
@@ -41,11 +41,11 @@ export const buildMap: PauseTabBuilder = (env) => {
       focus: () => {
         setText(capName, `${style.zh}　${m.label ?? ''}`);
         const key = input.getLabel('confirm');
-        setText(capHint, m.kind === 'main' ? '主線目標，畫面會一直指住' : env.pin.id === m.id ? `[${key}] 取消標記` : `[${key}] 標記，畫面會指路`);
+        setText(capHint, m.kind === 'main' || m.kind === 'task' ? '畫面會一直指住呢度' : env.pin.id === m.id ? `[${key}] 取消標記` : `[${key}] 標記，畫面會指路`);
         draw(m);
       },
       activate: () => {
-        if (m.kind === 'main') return false;
+        if (m.kind === 'main' || m.kind === 'task') return false;
         env.pin.id = env.pin.id === m.id ? null : m.id;
         env.refresh();
         return true;

@@ -20,7 +20,7 @@ export interface StoryData {
 
 /** Encounters the story can be waiting on when a save is written. */
 const RESUMABLE: readonly EncounterId[] = [
-  ...BEATS.flatMap((b) => (b.encounter ? [b.encounter] : [])), 'substory_debt', 'substory_film', 'train_hunggar',
+  ...BEATS.flatMap((b) => (b.encounter ? [b.encounter] : [])), 'substory_debt', 'substory_film', 'train_hunggar', 'substory_dice', 'substory_ring',
 ];
 
 /** Where a beat of the three-chapter story picks up in this one. */
@@ -67,6 +67,8 @@ export class StoryState implements ISaveable {
     if (RESUMABLE.includes(data.pendingFight as EncounterId)) this.pendingFight = data.pendingFight as EncounterId;
     this.flags = validFlags(data.flags);
     this.quests.deserialize(data.quests);
+    // Side stories may have been written since: whatever the beats behind this one unlock by now.
+    for (const b of BEATS.slice(0, beatIndex(this.beat))) for (const q of b.unlocks ?? []) this.quests.unlock(q, true);
     if (data.v === 1) this.catchUp();
   }
 
@@ -76,7 +78,6 @@ export class StoryState implements ISaveable {
     if (this.pendingFight !== here.encounter && this.pendingFight !== 'substory_debt') this.pendingFight = null;
     for (const b of BEATS.slice(0, beatIndex(this.beat))) {
       for (const [k, v] of Object.entries(b.sets ?? {})) this.flags[k] ??= v;
-      for (const q of b.unlocks ?? []) this.quests.unlock(q, true);
       if (b.quest && b.quest.id !== here.quest?.id) this.quests.complete(b.quest.id, true);
     }
     if (here.quest) this.quests.start(here.quest.id, here.quest.stage, true);

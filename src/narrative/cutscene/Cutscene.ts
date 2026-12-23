@@ -49,6 +49,9 @@ const LINE_SHOT_SEC = 4;
 /** Two people further apart than this don't fit one over-the-shoulder: the far one is a speck. */
 const SINGLE_FROM = 4;
 
+/** A scene, written against the Kit. */
+export type Script = (k: Kit) => Promise<void>;
+
 export class Kit {
   faded = false;
   /** speaker>listener of the per-line shot on screen ('' after a scripted cut). */
@@ -282,7 +285,7 @@ function lineShot(speaker: ICharacter, listener: ICharacter | null): CameraShot 
  * Run a scene. Resolves true when the script ran to the end, false when it
  * was aborted (or the game could not enter 'cutscene').
  */
-export async function playScene(rt: Rt, id: string, script: (k: Kit) => Promise<void>, opts: SceneOptions = {}): Promise<boolean> {
+export async function playScene(rt: Rt, id: string, script: Script, opts: SceneOptions = {}): Promise<boolean> {
   const { ctx } = rt;
   const live = opts.alive ?? rt.session.token();
   if (!ctx.state.is('cutscene') && !ctx.state.transition('cutscene', { cutsceneId: id })) return false;

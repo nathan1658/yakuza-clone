@@ -2,7 +2,8 @@
  * Every voice in the scripts. `name` is what the dialogue box shows and must
  * match the character's displayName when `characterId` is omitted (combat
  * spawns 東星 thugs, 笑面虎, 收數佬 and 烏鴉 under those names; 蝦叔, 魚蛋嬸 and
- * 鬼仔輝 fight under their own, so whichever of the two bodies is there speaks).
+ * 鬼仔輝 and 鐵膝阿泰 fight under their own, so whichever of the two bodies is
+ * there speaks; 阿炳 is one body while he is followed and another afterwards).
  */
 import type { AnimClip } from '../../core/types';
 
@@ -31,6 +32,12 @@ export const SPEAKERS = {
   daiLoB: { name: '大佬B', color: '#f0d090', characterId: 'npc_dai_lo_b', gesture: 'talk' },
   director: { name: '陳導', color: '#9fe0d0', characterId: 'npc_director', gesture: 'talkAngry' },
   singer: { name: '莉莉', color: '#ff7ab8', characterId: 'npc_singer', gesture: 'talk' },
+  ling: { name: '玲姐', color: '#f2a0c0', characterId: 'npc_laundry', gesture: 'talk' },
+  bing: { name: '阿炳', color: '#9cc4e4', gesture: 'talk' },
+  diceMing: { name: '骰王明', color: '#e6c34a', characterId: 'npc_dicer', gesture: 'talk' },
+  lok: { name: '阿樂', color: '#a8e08a', characterId: 'npc_photographer', gesture: 'talk' },
+  fatBo: { name: '肥波', color: '#ffb35c', characterId: 'npc_promoter', gesture: 'talk' },
+  tai: { name: '鐵膝阿泰', color: '#ff6b4a', gesture: 'talk' },
   taxi: { name: '的士司機', color: '#e8a0a0', gesture: 'talk' },
   goon: { name: '東星打仔', color: '#d96b6b', gesture: 'talkAngry' },
   tiger: { name: '笑面虎', color: '#ff8a3d', gesture: 'taunt' },

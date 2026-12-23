@@ -7,8 +7,8 @@ import type { AnySfx } from './types';
 const ids = Object.keys(RECIPES) as AnySfx[];
 
 describe('SFX recipes', () => {
-  it('cover all 54 game ids plus the 3 internal ones', () => {
-    expect(ids).toHaveLength(57);
+  it('cover all 59 game ids plus the 3 internal ones', () => {
+    expect(ids).toHaveLength(62);
   });
 
   it.each(ids)('%s renders every variant inside its duration', (id) => {

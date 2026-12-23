@@ -45,6 +45,8 @@ export class TramLine {
   private readonly target = { x: 0, y: TRAM.height / 2, z: 0 };
   private readonly circle: Ring = { x: 0, z: 0, r: 0 };
   ring: Ring | null = null;
+  /** Where each car is, live. */
+  readonly places: Vector3[] = [];
   private scanIn = 0;
 
   constructor(private readonly ctx: GameContext) {}
@@ -69,6 +71,7 @@ export class TramLine {
       const desc = rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(tram.x, TRAM.height / 2, tram.track.z);
       const rb = world.createRigidBody(desc);
       world.createCollider(rapier.ColliderDesc.cuboid(TRAM.halfLength, TRAM.height / 2, TRAM.halfWidth).setCollisionGroups(GROUPS), rb);
+      this.places.push(car.position);
       this.cars.push({ tram, model: car, body: rb, bell: new Vector3(), lastX: tram.x });
     });
   }

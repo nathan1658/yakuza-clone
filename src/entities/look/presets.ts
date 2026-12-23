@@ -116,6 +116,51 @@ export const PRESETS: Record<Named, Look> = {
     top: 'jacket', topColor: 0x4a6fa5, topAccent: 0xf0f0f0, bottom: 'skirt', bottomColor: 0x1a1a1a, shoeColor: 0x1a1a1a,
     accessories: ['earring'],
   },
+  laundryLady: {
+    face: { width: 1, jaw: 0.98, cheeks: 1.5, cheekbones: 1.15, nose: 0.94, noseWidth: 1.02, eyes: 1, tilt: 0.06, brows: 0.9, lips: 1.1, lipstick: 0xa83848, age: 0.5 },
+    height: 1.59, build: 'normal', female: true, skinTone: 0xdca880, hair: 'bun', hairColor: 0x241c18,
+    top: 'apron', under: 'shirt', topColor: 0x3f7f78, topAccent: 0xf0d8c8, bottom: 'slacks', bottomColor: 0x2c3040, shoeColor: 0x7a2a34,
+    accessories: ['earring', 'watch'],
+  },
+  laundryMan: {
+    face: { width: 1.01, jaw: 0.96, cheeks: 1.6, nose: 1.06, noseWidth: 1.18, eyes: 0.9, tilt: -0.06, brows: 1.1, frown: -0.1, age: 0.65, hair: 'moustache' },
+    height: 1.67, build: 'normal', skinTone: 0xcb966a, hair: 'slick', hairColor: 0x2c2826,
+    top: 'shirt', topColor: 0xb8c8d8, topAccent: 0xf0f0ec, bottom: 'slacks', bottomColor: 0x5a5046, shoeColor: 0xf0ece0,
+    accessories: ['glasses', 'watch'],
+  },
+  diceDealer: {
+    face: { width: 0.96, jaw: 0.9, chin: 0.95, cheeks: 0.5, cheekbones: 1.3, nose: 1.14, noseWidth: 0.9, eyes: 0.86, tilt: 0.12, brows: 0.9, lips: 0.85, age: 0.4, hair: 'moustache' },
+    height: 1.71, build: 'slim', skinTone: 0xcc9468, hair: 'slick', hairColor: 0x100e0c,
+    top: 'suit', topColor: 0x6a4a2c, topAccent: 0x1f5a4a, bottom: 'slacks', bottomColor: 0x4a3420, shoeColor: 0xe8e0cc,
+    accessories: ['goldChain', 'sunglasses', 'watch'],
+  },
+  photographer: {
+    face: { width: 0.97, jaw: 0.93, cheeks: 0.9, nose: 1.02, noseWidth: 0.98, eyes: 1.12, brows: 1.05, frown: -0.08, hair: 'stubble' },
+    height: 1.74, build: 'slim', skinTone: 0xd6a278, hair: 'perm', hairColor: 0x1a1512,
+    top: 'vest', topColor: 0x8a8460, topAccent: 0x26303c, bottom: 'jeans', bottomColor: 0x40566e, shoeColor: 0xe0dcd0,
+    accessories: ['glasses'],
+  },
+  promoter: {
+    face: { width: 1.08, jaw: 1.14, cheeks: 2.5, nose: 1.02, noseWidth: 1.3, eyes: 0.86, brows: 1.15, lips: 1.15, age: 0.45, hair: 'moustache' },
+    height: 1.72, build: 'heavy', skinTone: 0xc88e60, hair: 'crew', hairColor: 0x181412,
+    top: 'hawaiian', topColor: 0x14306a, topAccent: 0xf0a030, bottom: 'slacks', bottomColor: 0xd8d0b8, shoeColor: 0x7a4a24,
+    accessories: ['goldChain', 'cigarette', 'watch'],
+  },
+  boxerA: {
+    face: { width: 0.99, jaw: 1.06, chin: 1.02, cheeks: 0.5, cheekbones: 1.2, nose: 0.94, noseWidth: 1.3, eyes: 0.86, brows: 1.15, frown: 0.12 },
+    height: 1.74, build: 'muscular', skinTone: 0xb67e52, hair: 'crew', hairColor: 0x141210,
+    top: 'bare', topColor: 0xb67e52, bottom: 'shorts', bottomColor: 0x1c3f8a, shoeColor: 0xe8e4d8, accessories: ['wraps'],
+  },
+  boxerB: {
+    face: { width: 1.03, jaw: 1.1, cheeks: 1.1, nose: 0.98, noseWidth: 1.35, eyes: 0.9, brows: 1.2, frown: 0.1, lips: 1.1, hair: 'stubble' },
+    height: 1.78, build: 'normal', skinTone: 0xc48c60, hair: 'short', hairColor: 0x0e0c0c,
+    top: 'bare', topColor: 0xc48c60, bottom: 'shorts', bottomColor: 0x1f6a3c, shoeColor: 0x1a1a1a, accessories: ['wraps', 'tattooArms'],
+  },
+  thaiBoxer: {
+    face: { width: 0.98, jaw: 1.05, chin: 1.03, cheeks: 0.2, cheekbones: 1.5, nose: 1, noseWidth: 1.3, eyes: 0.88, tilt: 0.02, brows: 1.3, frown: 0.18, lips: 1.15, age: 0.2, scar: true },
+    height: 1.81, build: 'muscular', skinTone: 0x8c5a38, hair: 'crew', hairColor: 0x0a0a0a,
+    top: 'bare', topColor: 0x8c5a38, bottom: 'shorts', bottomColor: 0xa81c24, shoeColor: 0x8c5a38, accessories: ['wraps', 'headband', 'tattooArms'],
+  },
 };
 
 type Rng = () => number;

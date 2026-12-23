@@ -7,7 +7,7 @@ export type Trade = (typeof TRADES)[number];
 const WORDS: readonly (readonly [Trade, RegExp])[] = [
   ['gold', /押|當舖|金行|珠寶|找換|銀行|鐘錶/],
   ['parlour', /麻雀|桑拿|卡拉|夜總會|夜巴黎|桌球|酒店|按摩/],
-  ['clothes', /洋服/],
+  ['clothes', /洋服|洗衣/],
   ['electrics', /電器|影音|遊戲機/],
   ['herbs', /藥房|跌打|涼茶/],
   ['eatery', /燒臘|酒樓|酒家|冰室|粥麵|牛腩|奶茶/],

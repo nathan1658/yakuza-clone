@@ -55,6 +55,17 @@ function blobMap(): DataTexture {
   return blobTexture;
 }
 
+/** The pool of dark under anything that stands on the ground; scale and place it yourself. */
+export function contactShadow(): Mesh<PlaneGeometry, MeshBasicMaterial> {
+  const mesh = new Mesh(blobGeometry, new MeshBasicMaterial({
+    color: 0x000000, map: blobMap(), transparent: true, depthWrite: false, opacity: BLOB_OPACITY,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  }));
+  mesh.name = 'contactShadow';
+  mesh.renderOrder = -1;
+  return mesh;
+}
+
 const _head = new Vector3();
 const _dir = new Vector3();
 const _parent = new Quaternion();
@@ -121,13 +132,7 @@ export class CharacterRig implements ICharacterRig {
     this.root.add(this.mesh);
 
     this.scale = s;
-    const blob = new MeshBasicMaterial({
-      color: 0x000000, map: blobMap(), transparent: true, depthWrite: false, opacity: BLOB_OPACITY,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    });
-    this.blob = new Mesh(blobGeometry, blob);
-    this.blob.name = 'contactShadow';
-    this.blob.renderOrder = -1;
+    this.blob = contactShadow();
     this.root.add(this.blob);
 
     this.animator = new Animator(CLIP_LIBRARY[initial], s);

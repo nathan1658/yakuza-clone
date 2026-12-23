@@ -7,22 +7,29 @@ import type { QuestMarker } from '../../core/types';
 import { questDef, type QuestId } from '../scripts/quests';
 import { beatDef } from '../story/beats';
 import type { Rt } from './Env';
+import type { CatHunt } from './CatHunt';
 import type { Npcs } from './Npcs';
+import { photoMarkers } from './PhotoSpots';
 
 const PAYPHONE_LABEL = '公眾電話';
 const TAXI_LABEL = '的士站';
 
-/** Substories that never leave their giver. */
-const GIVERS: ReadonlyArray<readonly [QuestId, string]> = [
+/** Substories and who to see about them; `away` is the stage that is played out somewhere else. */
+const GIVERS: ReadonlyArray<readonly [quest: QuestId, npc: string, away?: string]> = [
   ['sub_debt', 'npc_debtor'], ['sub_film', 'npc_director'], ['sub_hunggar', 'npc_auntie'], ['sub_karaoke', 'npc_singer'],
+  ['sub_delivery', 'npc_ctt_boss'], ['sub_tail', 'npc_laundry'], ['sub_dice', 'npc_dicer'], ['sub_ring', 'npc_promoter'],
+  ['sub_pager', 'npc_pager_owner', 'find'], ['sub_cat', 'npc_newsstand', 'find'], ['sub_photo', 'npc_photographer', 'shoot'],
 ];
 
 export class Markers {
   private cache: QuestMarker[] | null = null;
+  /** The job's markers that went into the cache: a job hands out a new array whenever they change. */
+  private tasks: readonly QuestMarker[] = [];
 
   constructor(
     private readonly rt: Rt,
     private readonly npcs: Npcs,
+    private readonly cat: CatHunt,
   ) {}
 
   invalidate(): void {
@@ -30,12 +37,15 @@ export class Markers {
   }
 
   get(): QuestMarker[] {
+    const { markers } = this.rt.acts;
+    if (markers !== this.tasks) this.invalidate();
+    this.tasks = markers;
     this.cache ??= this.build();
     return this.cache;
   }
 
   private build(): QuestMarker[] {
-    const out: QuestMarker[] = [];
+    const out: QuestMarker[] = [...this.tasks];
     this.main(out);
     this.substories(out);
     this.fixtures(out);
@@ -54,14 +64,15 @@ export class Markers {
 
   private substories(out: QuestMarker[]): void {
     const { quests } = this.rt.story;
-    for (const [id, npc] of GIVERS) {
+    for (const [id, npc, away] of GIVERS) {
       const status = quests.status(id);
-      if (status === 'available' || status === 'active') this.npcMarker(out, npc, questDef(id).titleZh);
+      const here = status === 'available' || (status === 'active' && quests.stage(id) !== away);
+      if (here) this.npcMarker(out, npc, questDef(id).titleZh);
     }
-    const pager = quests.status('sub_pager');
-    const label = questDef('sub_pager').titleZh;
-    if (pager === 'available' || (pager === 'active' && quests.stage('sub_pager') !== 'find')) this.npcMarker(out, 'npc_pager_owner', label);
-    if (pager === 'active' && quests.stage('sub_pager') === 'find') this.hotspotMarker(out, 'hs_lost_pager', label);
+    if (quests.isActive('sub_pager', 'find')) this.hotspotMarker(out, 'hs_lost_pager', questDef('sub_pager').titleZh);
+    const cat = this.cat.marker();
+    if (cat) out.push(cat);
+    out.push(...photoMarkers(this.rt));
   }
 
   private npcMarker(out: QuestMarker[], npc: string, label: string): void {

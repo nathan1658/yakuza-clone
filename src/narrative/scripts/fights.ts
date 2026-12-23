@@ -17,6 +17,7 @@ export const NAME_CARDS = {
   tiger: { name: '笑面虎', title: '東星 ・ 笑住斬人', nameEn: 'SMILING TIGER — Tung Shing Enforcer' },
   fai: { name: '鬼仔輝', title: '洪興 ・ 內鬼', nameEn: 'GWAI-ZAI FAI — The Mole' },
   crow: { name: '烏鴉', title: '東星 ・ 瘋狗烏鴉', nameEn: 'CROW — The Mad Dog of Tung Shing' },
+  thai: { name: '鐵膝阿泰', title: '海旁擂台 ・ 七屆擂主', nameEn: 'IRON-KNEE TAI — Seven-Time Champion of the Ring' },
   daiLoB: { name: '大佬B', title: '洪興 ・ 銅鑼灣揸fit人', nameEn: 'BIG B — Boss of Causeway Bay' },
 } as const;
 
@@ -36,6 +37,8 @@ export const LEAD_INS: Record<StoryEncounter, FightLine> = {
   sogo_goons: { speaker: 'goon', text: '烏鴉哥有令，洪興嘅人一個都唔准過！' },
   sogo_boss: { speaker: 'crow', text: '陳浩南！第二round！' },
   substory_debt: { speaker: 'collector', text: '魚蛋佬嘅數，今日一定要找！' },
+  substory_dice: { speaker: 'diceMing', text: '佢搞我檔！唔好畀佢走！' },
+  substory_ring: { speaker: 'fatBo', text: '重頭嚟過！敲鐘！' },
 };
 
 export const AFTER_FIGHT: Partial<Record<StoryEncounter, FightLine>> = {

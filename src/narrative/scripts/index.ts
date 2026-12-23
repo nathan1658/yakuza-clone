@@ -9,11 +9,17 @@ import {
   CH4_CROSSING, CH4_CROW, CHICKEN_CH4, CHICKEN_HOLD, CHICKEN_POST, CHICKEN_WITH, ENDING, ENDING_BOSS, ENDING_BROTHERS,
   ENDING_HANDED, ENDING_RAIN, ENDING_SPARED, ENDING_SUPPER, FAI_POST, FAI_SOGO, SHRIMP_POST, STINGER,
 } from './ch4';
+import { CAT_AGAIN, CAT_INTRO, CAT_RETURN } from './substoryCat';
 import { DEBT_AFTER_FIGHT, DEBT_AGAIN, DEBT_COLLECTORS, DEBT_INTRO } from './substoryDebt';
+import { DELIVERY_AGAIN, DELIVERY_COOL, DELIVERY_FAILED, DELIVERY_HOT, DELIVERY_INTRO, DELIVERY_WARM } from './substoryDelivery';
+import { DICE_AFTER, DICE_AGAIN, DICE_BROKE, DICE_CAUGHT, DICE_HONEST, DICE_INTRO, DICE_LEFT } from './substoryDice';
 import { FILM_ACTION, FILM_AFTER, FILM_AGAIN, FILM_INTRO, FILM_POST } from './substoryFilm';
 import { HUNGGAR_AFTER, HUNGGAR_AGAIN, HUNGGAR_INTRO, HUNGGAR_SPAR } from './substoryHungGar';
 import { KARAOKE_AGAIN, KARAOKE_BAD, KARAOKE_ENCORE, KARAOKE_GOOD, KARAOKE_GREAT, KARAOKE_INTRO } from './substoryKaraoke';
 import { PAGER_INTRO, PAGER_RETURN, PAGER_RETURN_SURPRISE, PAGER_WAITING } from './substoryPager';
+import { PHOTO_AGAIN, PHOTO_INTRO, PHOTO_POST, PHOTO_RETURN } from './substoryPhoto';
+import { RING_AFTER, RING_AGAIN, RING_DEFENDED, RING_ENTER, RING_INTRO, RING_TITLE } from './substoryRing';
+import { TAIL_AGAIN, TAIL_INTRO, TAIL_LESSON, TAIL_LOST, TAIL_POST, TAIL_REPORT, TAIL_REVEAL, TAIL_SEEN } from './substoryTail';
 
 export const DIALOGUES = {
   intro: INTRO,
@@ -77,6 +83,40 @@ export const DIALOGUES = {
   karaoke_good: KARAOKE_GOOD,
   karaoke_bad: KARAOKE_BAD,
   karaoke_encore: KARAOKE_ENCORE,
+  delivery_intro: DELIVERY_INTRO,
+  delivery_again: DELIVERY_AGAIN,
+  delivery_hot: DELIVERY_HOT,
+  delivery_warm: DELIVERY_WARM,
+  delivery_cool: DELIVERY_COOL,
+  delivery_failed: DELIVERY_FAILED,
+  cat_intro: CAT_INTRO,
+  cat_again: CAT_AGAIN,
+  cat_return: CAT_RETURN,
+  tail_intro: TAIL_INTRO,
+  tail_again: TAIL_AGAIN,
+  tail_lost: TAIL_LOST,
+  tail_seen: TAIL_SEEN,
+  tail_lesson: TAIL_LESSON,
+  tail_reveal: TAIL_REVEAL,
+  tail_report: TAIL_REPORT,
+  tail_post: TAIL_POST,
+  dice_intro: DICE_INTRO,
+  dice_again: DICE_AGAIN,
+  dice_broke: DICE_BROKE,
+  dice_left: DICE_LEFT,
+  dice_caught: DICE_CAUGHT,
+  dice_after: DICE_AFTER,
+  dice_honest: DICE_HONEST,
+  photo_intro: PHOTO_INTRO,
+  photo_again: PHOTO_AGAIN,
+  photo_return: PHOTO_RETURN,
+  photo_post: PHOTO_POST,
+  ring_intro: RING_INTRO,
+  ring_again: RING_AGAIN,
+  ring_enter: RING_ENTER,
+  ring_after: RING_AFTER,
+  ring_title: RING_TITLE,
+  ring_defended: RING_DEFENDED,
 } as const satisfies Record<string, DialogueGraph>;
 
 export type DialogueId = keyof typeof DIALOGUES;

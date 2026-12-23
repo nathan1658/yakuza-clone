@@ -12,7 +12,7 @@ describe('chapterSkipPlan', () => {
     expect(p.beat).toBe('ch2_go_typhoon');
     expect(p.flags).toEqual({ ch1_done: true, substories_unlocked: true, random_on: true });
     expect(p.completed).toEqual(['main_ch1']);
-    expect(p.unlocked).toEqual(['sub_debt', 'sub_pager', 'sub_film']);
+    expect(p.unlocked).toEqual(['sub_debt', 'sub_pager', 'sub_film', 'sub_delivery', 'sub_cat']);
     expect(p.items).toEqual([['curry_fishball', 2]]);
     expect(p.money).toBeGreaterThan(0);
   });

@@ -3,8 +3,9 @@
  * step respects the task's liveness, so a task superseded by a load or a
  * new game quietly stops.
  */
-import { playScene } from '../cutscene/Cutscene';
-import { SCENES, type SceneId, type Script } from '../cutscene/scenes';
+import { playScene, type Script } from '../cutscene/Cutscene';
+import { SCENES, type SceneId } from '../cutscene/scenes';
+import type { Activity } from '../runtime/Activities';
 import { converse, saveGame } from '../runtime/Converse';
 import type { Rt } from '../runtime/Env';
 import type { Npcs } from '../runtime/Npcs';
@@ -27,6 +28,8 @@ export class Run {
     readonly rt: Rt,
     readonly alive: () => boolean,
     private readonly npcs: Npcs,
+    /** Story state changed under a running task: resync NPCs and markers. */
+    readonly changed: () => void = () => {},
   ) {}
 
   /** `keepState`: stay in 'cutscene' afterwards (a fight or the credits follow). */
@@ -42,6 +45,11 @@ export class Run {
   /** End tag ('' for none), or null when the dialogue could not start. */
   talk(id: DialogueId, npc: string | null, keep?: (end: string) => boolean): Promise<string | null> {
     return converse(this.rt, id, npc ? this.npcs.get(npc) : null, this.alive, keep);
+  }
+
+  /** A job in free roam (see runtime/Activities.ts): its outcome, or null when it was cut short. */
+  job<T>(start: (npcs: Npcs) => Activity<T>): Promise<T | null> {
+    return this.rt.acts.run(start(this.npcs), this.alive);
   }
 
   /** Autosave, fight, and report whether the player won (a loss hands over to the game-over flow). */

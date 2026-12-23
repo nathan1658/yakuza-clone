@@ -69,7 +69,7 @@ const CREW_LOW = 1.458;
 const TEE: Garment = { cloth: 'knit', arm: 0.3, neck: 'crew' };
 const DRESS_SHIRT: Garment = { cloth: 'woven', arm: 1, neck: 'collar', vee: 0.3, tucked: true, buttons: true };
 
-const TOPS: Readonly<Record<Exclude<TopStyle, 'apron'>, TopSpec>> = {
+const TOPS: Readonly<Record<Exclude<TopStyle, 'apron' | 'bare'>, TopSpec>> = {
   tshirt: TEE,
   shirt: { cloth: 'woven', arm: 1, neck: 'collar', vee: 0.34, tucked: true, buttons: true, pocket: true, shell: { gap: 0.72, top: 0.86, hem: 0.87, inner: TEE } },
   hawaiian: { cloth: 'floral', arm: 0.32, neck: 'camp', vee: 0.78, buttons: true },
@@ -97,10 +97,10 @@ interface Resolved {
 
 function resolve(look: Look): Resolved {
   if (look.top === 'apron') {
-    const under = look.under && look.under !== 'apron' ? TOPS[look.under] : TEE;
+    const under = look.under && look.under !== 'apron' && look.under !== 'bare' ? TOPS[look.under] : TEE;
     return { body: under, bodyPaint: clothPaint(under.cloth, look.topAccent ?? 0xf0f0f0) };
   }
-  const spec = TOPS[look.top];
+  const spec = TOPS[look.top === 'bare' ? 'singlet' : look.top];
   const closed = look.tie !== undefined && spec.shell?.tie ? { vee: 0.03 } : {};
   const inner = spec.shell ? look.topAccent ?? spec.shell.innerDefault : undefined;
   if (spec.shell && inner !== undefined) {
@@ -114,7 +114,7 @@ function resolve(look: Look): Resolved {
 
 /** Whether the torso garment is tucked in, so the belt shows. */
 export function topTucked(look: Look): boolean {
-  return look.top !== 'apron' && Boolean(resolve(look).body.tucked);
+  return look.top !== 'bare' && look.top !== 'apron' && Boolean(resolve(look).body.tucked);
 }
 
 /** Whether cloth lies over the shoulders up to the neck (not a tank top's straps). */
@@ -132,6 +132,7 @@ export function topArmCover(look: Look): number {
 
 export function buildTop(b: MeshBuilder, look: Look): void {
   const r = resolve(look);
+  if (look.top === 'bare') return;
   const w = b.p.w;
   // A skirt takes the shirt in; everything else hangs over the waist from the chest.
   const body: Garment = look.bottom === 'skirt' ? { ...r.body, tucked: true } : r.body;

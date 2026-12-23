@@ -21,7 +21,8 @@ const EVERY_CLIP: Record<AnimClip, true> = {
   ko: true, grabbed: true, thrown: true,
   pickup: true, stab: true, parry: true, kipUp: true,
   wcIdle: true, wcPunchL: true, wcPunchR: true, wcElbow: true, wcPalm: true, wcKick: true, wcFlurry: true,
-  hgIdle: true, hgClawR: true, hgClawL: true, hgTwin: true, hgHammer: true, hgSweep: true, hgTiger: true, victory: true, sing: true,
+  hgIdle: true, hgClawR: true, hgClawL: true, hgTwin: true, hgHammer: true, hgSweep: true, hgTiger: true, victory: true, sing: true, dance: true,
+  mtIdle: true, mtLowKick: true, mtKnee: true,
 };
 const NAMES = Object.keys(EVERY_CLIP) as AnimClip[];
 
@@ -36,7 +37,7 @@ const STRIKER: Record<string, readonly BoneName[]> = {
   stab: ['handR'], wcPunchL: ['handL'], wcPunchR: ['handR'], wcElbow: ['forearmR'], wcPalm: ['handL', 'handR'],
   wcKick: ['footR'], wcFlurry: ['handL'],
   hgClawR: ['handR'], hgClawL: ['handL'], hgTwin: ['handL', 'handR'], hgHammer: ['handR'], hgTiger: ['handL', 'handR'],
-  hgSweep: ['footR'],
+  hgSweep: ['footR'], mtLowKick: ['footR'], mtKnee: ['shinR'],
 };
 /** Strikes that travel along the floor on purpose. */
 const LOW = new Set<AnimClip>(['hgSweep']);
@@ -105,7 +106,7 @@ describe('clip library', () => {
   });
 
   it('stands on the ground: the weight-bearing ankle sits at ankle height, the other barely lifts', () => {
-    for (const n of ['idle', 'combatIdle', 'talk', 'listen', 'guard', 'jab', 'smoke', 'wcIdle', 'hgIdle'] as const) {
+    for (const n of ['idle', 'combatIdle', 'talk', 'listen', 'guard', 'jab', 'smoke', 'wcIdle', 'hgIdle', 'mtIdle'] as const) {
       const a = new Animator(CLIP_LIBRARY[n], 1);
       const [lo, hi] = [boneAt(a, 'footL').y, boneAt(a, 'footR').y].sort((x, y) => x - y);
       expect(lo, n).toBeCloseTo(0.071, 2);

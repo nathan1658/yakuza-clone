@@ -5,9 +5,9 @@ import { acquireLook, buildCharacterGeometry, releaseLook } from './build';
 import { PRESETS, randomLook } from './presets';
 
 const HAIR: HairStyle[] = ['long', 'short', 'slick', 'bald', 'spiky', 'perm', 'bun', 'crew'];
-const TOPS: TopStyle[] = ['tshirt', 'shirt', 'hawaiian', 'tank', 'jacket', 'leather', 'suit', 'apron', 'vest', 'singlet'];
+const TOPS: TopStyle[] = ['tshirt', 'shirt', 'hawaiian', 'tank', 'jacket', 'leather', 'suit', 'apron', 'vest', 'singlet', 'bare'];
 const BOTTOMS: BottomStyle[] = ['jeans', 'slacks', 'shorts', 'skirt'];
-const ACCESSORIES: Accessory[] = ['sunglasses', 'goldChain', 'cigarette', 'watch', 'headband', 'tattooArms', 'earring', 'glasses', 'cap'];
+const ACCESSORIES: Accessory[] = ['sunglasses', 'goldChain', 'cigarette', 'watch', 'headband', 'tattooArms', 'earring', 'glasses', 'cap', 'wraps'];
 
 const max = (a: ArrayLike<number>): number => {
   let m = -Infinity;

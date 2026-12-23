@@ -11,11 +11,26 @@ describe('StoryState (narrative saveable)', () => {
     a.setFlag('count', 3);
     a.quests.complete('main_ch1');
     a.quests.start('main_ch2', 'promenade');
-    a.quests.unlock('sub_pager');
+    for (const q of ['sub_debt', 'sub_pager', 'sub_film', 'sub_delivery', 'sub_cat'] as const) a.quests.unlock(q);
 
     const b = new StoryState();
     b.deserialize(JSON.parse(JSON.stringify(a.serialize())));
     expect(b.serialize()).toEqual(a.serialize());
+  });
+
+  it('unlocks side stories written after the save was, and leaves the rest alone', () => {
+    const old = new StoryState();
+    old.beat = 'ch4_crossing';
+    old.quests.complete('sub_debt');
+    old.quests.start('sub_film');
+    const s = new StoryState();
+    s.deserialize(JSON.parse(JSON.stringify(old.serialize())));
+    expect(s.quests.status('sub_debt')).toBe('completed');
+    expect(s.quests.status('sub_film')).toBe('active');
+    for (const q of ['sub_delivery', 'sub_cat', 'sub_tail', 'sub_dice', 'sub_photo', 'sub_ring'] as const) expect(s.quests.status(q)).toBe('available');
+    old.beat = 'ch1_alley';
+    s.deserialize(JSON.parse(JSON.stringify(old.serialize())));
+    expect(s.quests.status('sub_cat')).toBe('locked');
   });
 
   it('falls back to new-game values for invalid data', () => {

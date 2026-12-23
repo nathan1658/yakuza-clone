@@ -1,4 +1,5 @@
 import type { TrackDef, TrackId } from '../types';
+import { chacha } from './chacha';
 import { combatBoss } from './combatBoss';
 import { combatDuel } from './combatDuel';
 import { combatStreet } from './combatStreet';
@@ -21,4 +22,5 @@ export const TRACKS: Readonly<Record<TrackId, TrackDef>> = {
   victory,
   ending,
   karaoke,
+  chacha,
 };

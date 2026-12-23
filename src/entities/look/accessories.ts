@@ -1,6 +1,6 @@
 /** Accessories as data, each sitting on the sculpted head or the torso/arm profiles. */
 import type { Accessory } from '../../core/types';
-import { arm, ringAt, surfaceAt, TAU, TORSO_BUMPS, torsoRings, torsoSkin, WRIST_DY, type Look } from './body';
+import { arm, clip, grow, ringAt, surfaceAt, TAU, TORSO_BUMPS, torsoRings, torsoSkin, WRIST_DY, type Look } from './body';
 import type { Head } from './head';
 import { add, KIND, lerp, MeshBuilder, norm, paint, rigid, sub, type P, type Paint, type Ring, type V } from './MeshBuilder';
 
@@ -170,10 +170,22 @@ const cap: AccessoryBuilder = (b, _look, head) => {
 };
 
 /** Tattoos are painted on the arm skin by the shader (body.ts gives it the tattoo kind); nothing to add here. */
+/** Cotton hand wraps: a cuff over each wrist and a band across the palm. */
+const wraps: AccessoryBuilder = (b, look) => {
+  const cotton = paint(0xe6dfcc, KIND.woven, 0.95);
+  for (const side of ['L', 'R'] as const) {
+    const a = arm(b, side, look);
+    const wrist = a.top[1] + WRIST_DY;
+    b.sweep(grow(clip(a.rings, wrist + 0.09, wrist - 0.004), 0.0045), { sides: 14, sub: 2, bumps: a.bumps }, a.skin, cotton);
+    const x = a.top[0];
+    b.ellipsoid([x, wrist - 0.045, a.top[2] + 0.006], [0.0215, 0.032, 0.046], rigid(`hand${side}`), cotton, { segs: 14 });
+  }
+};
+
 const tattooArms: AccessoryBuilder = () => {};
 
 const ACCESSORIES: Readonly<Record<Accessory, AccessoryBuilder>> = {
-  sunglasses, goldChain, cigarette, watch, headband, tattooArms, earring, glasses, cap,
+  sunglasses, goldChain, cigarette, watch, headband, tattooArms, earring, glasses, cap, wraps,
 };
 
 export function buildAccessories(b: MeshBuilder, look: Look, head: Head): void {

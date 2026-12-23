@@ -39,7 +39,7 @@ export interface BossProfile {
   readonly finisher: boolean;
 }
 
-export type BossId = 'crow' | 'tiger' | 'fai' | 'shrimp' | 'auntie';
+export type BossId = 'crow' | 'tiger' | 'fai' | 'shrimp' | 'auntie' | 'thai';
 
 export const BOSSES: Readonly<Record<BossId, BossProfile>> = {
   crow: {
@@ -88,6 +88,14 @@ export const BOSSES: Readonly<Record<BossId, BossProfile>> = {
       { cooldown: [1.0, 1.9], guardChance: 0.15, speedMul: 1.1, armor: true, flipCooldown: Infinity, grab: false, patterns: 'auntie' },
     ],
     ratios: [0.45], lines: ['後生仔！阿嬸仲未出力㗎！食我一爪！'], kneelLine: '', counter: 'a_claw2', rush: 'a_twin', finisher: false,
+  },
+  thai: {
+    id: 'boss_tai', archetype: 'thai', name: '鐵膝阿泰', title: '海旁擂台 ・ 七屆擂主', nameEn: 'IRON-KNEE TAI — Seven-Time Champion of the Ring',
+    phases: [
+      { cooldown: [1.0, 1.8], guardChance: 0.35, speedMul: 1, armor: false, flipCooldown: Infinity, grab: false, patterns: 'thai1' },
+      { cooldown: [0.7, 1.3], guardChance: 0.25, speedMul: 1.12, armor: false, flipCooldown: Infinity, grab: false, patterns: 'thai2' },
+    ],
+    ratios: [0.5], lines: ['好！好耐冇人逼到我用膝頭喇！'], kneelLine: '', counter: 'm_counter', rush: 'm_knee', finisher: false,
   },
 };
 

@@ -118,6 +118,26 @@ const FAI: NpcDef = {
   ],
 };
 
+/** 阿炳: only the promenade ever sees him stand still. */
+export const BING: NpcDef = {
+  id: 'npc_bing',
+  name: '阿炳',
+  role: 'npc',
+  appearance: 'laundryMan',
+  idleClip: 'dance',
+  placements: [{ at: 'typhoon_dance', offsets: [[-0.62, 0], [-0.62, 0.8], [0, 0]], flag: 'tail_dance' }],
+};
+
+/** 鐵膝阿泰 shadow-boxes in his own ring until somebody climbs in. */
+const TAI: NpcDef = {
+  id: 'npc_tai',
+  name: '鐵膝阿泰',
+  role: 'npc',
+  appearance: 'thaiBoxer',
+  idleClip: 'mtIdle',
+  placements: [{ at: 'typhoon_ring', offsets: [[5, 0], [4, 2], [0, 0]], flag: 'ch3_done', unless: 'ring_on' }],
+};
+
 export const NPCS: readonly NpcDef[] = [
   CHICKEN,
   FAI,
@@ -202,6 +222,44 @@ export const NPCS: readonly NpcDef[] = [
     idleClip: 'sing',
     placements: [{ at: 'percy_karaoke', flag: 'ch2_done' }],
   },
+  {
+    id: 'npc_laundry',
+    name: '玲姐',
+    role: 'npc',
+    appearance: 'laundryLady',
+    idleClip: 'crossArms',
+    placements: [
+      // Every night after: right foot, left foot.
+      { at: 'typhoon_dance', offsets: [[0.62, 0], [0.62, 0.8], [0, 0]], flag: 'tail_dance', idle: 'dance' },
+      { at: 'percy_laundry', flag: 'ch2_done' },
+    ],
+  },
+  BING,
+  {
+    id: 'npc_dicer',
+    name: '骰王明',
+    role: 'npc',
+    appearance: 'diceDealer',
+    idleClip: 'vendorIdle',
+    placements: [{ at: 'typhoon_dice', flag: 'ch2_done' }],
+  },
+  {
+    id: 'npc_photographer',
+    name: '阿樂',
+    role: 'npc',
+    appearance: 'photographer',
+    idleClip: 'smoke',
+    placements: [{ at: 'hennessy_photo', flag: 'ch3_done' }],
+  },
+  {
+    id: 'npc_promoter',
+    name: '肥波',
+    role: 'npc',
+    appearance: 'promoter',
+    idleClip: 'crossArms',
+    placements: [{ at: 'typhoon_ring', offsets: [[-10.2, 2.4], [-10.2, -2.6], [-11, 0]], flag: 'ch3_done' }],
+  },
+  TAI,
 ];
 
 /** The 洪興 brother who only exists in the ending cutscene. */

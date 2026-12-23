@@ -5,23 +5,26 @@
  * so after a load the current beat simply fires again (a saved pending
  * fight resumes straight into the fight).
  */
-import { duet } from '../cutscene/scenes';
 import type { Companion } from '../runtime/Companion';
 import { openShop, saveGame } from '../runtime/Converse';
-import { giveItem, type Rt } from '../runtime/Env';
+import type { Rt } from '../runtime/Env';
 import type { Npcs } from '../runtime/Npcs';
+import { flat } from '../runtime/place';
 import { talkOption, type TalkState } from '../runtime/Talk';
-import type { HotspotDef, KaraokeResult } from '../../core/types';
+import type { HotspotDef } from '../../core/types';
 import type { DialogueId } from '../scripts/index';
-import { KARAOKE_GREAT_AT, KARAOKE_PASS } from '../scripts/karaoke';
+import type { PhotoSpot } from '../scripts/photo';
 import { BEATS, beatDef, beatIndex, nextBeat, type BeatId, type ChapterNo } from './beats';
 import { CHAPTERS } from './chapters';
 import { AUTOSAVE_TOAST, Run } from './Run';
+import { FROM_TALK, sideFight, takePhoto, afterTalk } from './sideQuests';
 
 type BeatScript = (r: Run) => Promise<boolean>;
 
 /** Stall keepers who are also part of the story. */
-const VENDOR_TALK: Partial<Record<HotspotDef['id'], string>> = { hs_curry_fishball: 'npc_auntie' };
+const VENDOR_TALK: Partial<Record<HotspotDef['id'], string>> = {
+  hs_curry_fishball: 'npc_auntie', hs_cha_chaan_teng: 'npc_ctt_boss', hs_newsstand: 'npc_newsstand',
+};
 
 const CHAPTER_WEATHER_SEC = 8;
 const CREDITS_FADE_SEC = 1.5;
@@ -117,58 +120,6 @@ const BEAT_SCRIPTS: Record<BeatId, BeatScript> = {
   postgame: async () => false,
 };
 
-/** 收數佬 turn up after 魚蛋佬 refuses to pay; beating them wins the IOU. */
-async function debtFight(r: Run): Promise<void> {
-  if (!(await r.sceneThenFight('debt_collectors', 'substory_debt'))) return;
-  r.afterFight('substory_debt');
-  giveItem(r.rt.ctx, 'debt_iou');
-  r.rt.story.quests.advance('sub_debt', 'iou');
-  saveGame(r.rt, AUTOSAVE_TOAST);
-}
-
-/** 陳導's last fight scene. */
-async function filmFight(r: Run): Promise<void> {
-  if (!(await r.sceneThenFight('film_action', 'substory_film'))) return;
-  if (await r.scene('film_after')) saveGame(r.rt, AUTOSAVE_TOAST);
-}
-
-/** 魚蛋嬸 leaves her stall for as long as the bout takes. */
-async function auntieFight(r: Run, changed: () => void): Promise<void> {
-  const { story } = r.rt;
-  story.setFlag('auntie_out', true);
-  changed();
-  try {
-    if (!(await r.sceneThenFight('hunggar_spar', 'train_hunggar'))) return;
-    if (await r.scene('hunggar_after')) saveGame(r.rt, AUTOSAVE_TOAST);
-  } finally {
-    if (r.alive()) story.setFlag('auntie_out', false);
-  }
-}
-
-/** Which way 莉莉 takes it. */
-export function karaokeVerdict(score: number, done: boolean): DialogueId {
-  if (score < KARAOKE_PASS) return 'karaoke_bad';
-  if (done) return 'karaoke_encore';
-  return score >= KARAOKE_GREAT_AT ? 'karaoke_great' : 'karaoke_good';
-}
-
-async function sing(r: Run): Promise<void> {
-  const { story } = r.rt;
-  let result: KaraokeResult | null = null;
-  await r.perform('karaoke', async (k) => {
-    result = await duet(k);
-  });
-  const score = (result as KaraokeResult | null)?.score;
-  if (score === undefined || !r.alive()) return;
-  story.setFlag('karaoke_best', Math.max(score, Number(story.getFlag('karaoke_best') ?? 0)));
-  await r.talk(karaokeVerdict(score, story.quests.status('sub_karaoke') === 'completed'), 'npc_singer');
-  if (r.alive()) saveGame(r.rt, AUTOSAVE_TOAST);
-}
-
-function distXZ(a: { x: number; z: number }, b: { x: number; z: number }): number {
-  return Math.hypot(a.x - b.x, a.z - b.z);
-}
-
 export class Director {
   constructor(
     private readonly rt: Rt,
@@ -186,7 +137,7 @@ export class Director {
     return session.exclusive(async (alive) => {
       ctx.combat.setRandomEncountersEnabled(false);
       try {
-        await task(new Run(this.rt, alive, this.npcs));
+        await task(new Run(this.rt, alive, this.npcs, this.changed));
       } finally {
         if (alive()) this.settle();
       }
@@ -208,7 +159,7 @@ export class Director {
     const trigger = beatDef(story.beat).trigger;
     if (trigger.kind !== 'zone') return;
     const at = ctx.world.getLocation(trigger.at).position;
-    if (distXZ(ctx.entities.player.position, at) > trigger.radius) return;
+    if (flat(ctx.entities.player.position, at) > trigger.radius) return;
     this.companion.bring();
     void this.playBeat();
   }
@@ -225,14 +176,13 @@ export class Director {
 
   /** A side conversation and whatever it leads straight into. */
   private async sideTalk(r: Run, id: DialogueId, npc: string): Promise<void> {
-    const end = await r.talk(id, npc, (e) => e === 'fight' || e === 'sing');
-    if (!r.alive()) return;
-    if (end === 'sing') return sing(r);
-    if (end === 'shop') return openShop(this.rt, 'shop_curry_fishball', r.alive);
-    if (end !== 'fight') return;
-    if (npc === 'npc_debtor') await debtFight(r);
-    if (npc === 'npc_director') await filmFight(r);
-    if (npc === 'npc_auntie') await auntieFight(r, this.changed);
+    const end = await r.talk(id, npc, (e) => FROM_TALK.has(e));
+    if (end && r.alive()) await afterTalk(r, end, npc);
+  }
+
+  /** One of 阿樂's pictures, from where he wants it taken. */
+  photo(spot: PhotoSpot): void {
+    void this.run((r) => takePhoto(r, spot));
   }
 
   /** A stall keeper with something to say says it before selling anything. */
@@ -261,9 +211,8 @@ export class Director {
   /** After a load: resume a saved fight, or an 'auto' beat that was interrupted. */
   resume(): Promise<void> {
     const { story } = this.rt;
-    if (story.pendingFight === 'substory_debt') return this.run(debtFight);
-    if (story.pendingFight === 'substory_film') return this.run(filmFight);
-    if (story.pendingFight === 'train_hunggar') return this.run((r) => auntieFight(r, this.changed));
+    const side = sideFight(story.pendingFight);
+    if (side) return this.run(side);
     const def = beatDef(story.beat);
     if (story.pendingFight !== def.encounter) story.pendingFight = null;
     if (story.pendingFight || def.trigger.kind === 'auto') return this.playBeat();

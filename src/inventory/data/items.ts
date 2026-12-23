@@ -80,6 +80,16 @@ export const ITEMS: Readonly<Record<ItemId, ItemDef>> = {
     price: 0,
     descZh: '魚蛋佬欠落嗰筆數，白紙黑字，仲有手指模。',
   },
+  cat_treat: {
+    id: 'cat_treat', nameZh: '魚乾', nameEn: 'Dried Fish', kind: 'key',
+    price: 0,
+    descZh: '報紙檔伯伯畀嘅魚乾，包喺馬經入面。波子隔三條街都聞到。',
+  },
+  old_camera: {
+    id: 'old_camera', nameZh: '舊單鏡反光機', nameEn: 'Old SLR', kind: 'key',
+    price: 0,
+    descZh: '阿樂借畀你嘅搵食架生，機身磨到見銅，鏡頭就抹到立立令。',
+  },
 };
 
 export const ITEM_IDS: readonly ItemId[] = Object.keys(ITEMS) as ItemId[];

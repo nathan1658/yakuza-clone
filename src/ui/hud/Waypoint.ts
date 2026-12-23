@@ -6,6 +6,7 @@ import { edgePoint, type EdgePoint } from '../logic/waypoint';
 
 /** Closer than this the marker is in plain sight. */
 const NEAR_M = 9;
+const TASK_NEAR_M = 3.5;
 const LIFT_M = 2.5;
 /** Keeps clear of the status, objective and minimap corners. */
 const INSET = { x: 0.07, y: 0.24 };
@@ -17,7 +18,7 @@ interface Pip {
 }
 
 /**
- * The way to go, in the world itself: a diamond over the main objective (and
+ * The way to go, in the world itself: a diamond over the main objective, or the job in hand (and
  * over the place picked on the map), held at the screen edge with an arrow
  * while it is out of view, with the distance under it.
  */
@@ -38,18 +39,27 @@ export class Waypoint {
     let pin: QuestMarker | null = null;
     if (live) {
       for (const m of this.host.ctx.narrative.getActiveMarkers()) {
-        if (m.kind === 'main') main ??= m;
+        // A job in hand comes before the story: the nearest of its places.
+        if (m.kind === 'task') {
+          if (main?.kind !== 'task' || this.away(m) < this.away(main)) main = m;
+        } else if (m.kind === 'main') main ??= m;
         else if (m.id === pinned) pin = m;
       }
     }
+    toggle(this.main.root, 'is-task', main?.kind === 'task');
     this.place(this.main, main);
     this.place(this.pin, pin);
   }
 
+  private away(m: QuestMarker): number {
+    const p = this.host.ctx.entities.player.position;
+    return Math.hypot(m.position.x - p.x, m.position.z - p.z);
+  }
+
   private place(p: Pip, m: QuestMarker | null): void {
-    const player = this.host.ctx.entities.player.position;
-    const dist = m ? Math.hypot(m.position.x - player.x, m.position.z - player.z) : 0;
-    const show = m !== null && dist > NEAR_M;
+    const dist = m ? this.away(m) : 0;
+    // Jobs are found on foot: their mark stays up until he is standing on it.
+    const show = m !== null && dist > (m.kind === 'task' ? TASK_NEAR_M : NEAR_M);
     toggle(p.root, 'is-on', show);
     if (!show) return;
     const cam = this.host.ctx.engine.camera;

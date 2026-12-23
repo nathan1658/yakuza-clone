@@ -1,6 +1,5 @@
 /**
- * 山雞 tagging along: he walks the player's trail rather than straight at
- * him, so corners, stalls and railings are never in the way, and catches up
+ * 山雞 tagging along: he walks the player's trail (see Trail.ts) and catches up
  * off-screen when left too far behind. While he is along he is also lent to
  * combat, so every fight on the way is two against the rest.
  */
@@ -9,6 +8,8 @@ import type { GameContext, GameTime, ICharacter, ICharacterBrain } from '../../c
 import { beatInRange, type BeatId } from '../story/beats';
 import type { Rt } from './Env';
 import type { Npcs } from './Npcs';
+import { flat } from './place';
+import { Trail } from './Trail';
 
 /** Who walks with 浩南 right now, if anyone. */
 export function companionOf(beat: BeatId, flag: (key: string) => unknown): string | null {
@@ -16,8 +17,6 @@ export function companionOf(beat: BeatId, flag: (key: string) => unknown): strin
   return beat === 'postgame' && flag('chicken_with') ? 'npc_chicken' : null;
 }
 
-const CRUMB_GAP = 0.9;
-const MAX_CRUMBS = 48;
 /** He sets off once this far away and stops this close. */
 const SET_OFF = 3.4;
 const CLOSE = 2.2;
@@ -32,7 +31,7 @@ const TURN_RATE = 9;
 const STUCK_SEC = 1.6;
 
 export class FollowBrain implements ICharacterBrain {
-  private readonly crumbs: Vector3[] = [];
+  private readonly trail = new Trail();
   private readonly vel = new Vector3();
   private readonly mark = new Vector3();
   private still = 0;
@@ -42,12 +41,13 @@ export class FollowBrain implements ICharacterBrain {
 
   update(time: GameTime): void {
     const p = this.ctx.entities.player.position;
-    this.drop(p);
+    this.trail.drop(p);
     const d = flat(p, this.c.position);
     if (d > LOST) this.catchUp();
     this.walking = this.walking ? d > CLOSE : d > SET_OFF;
     if (!this.walking || !this.ctx.state.is('freeRoam')) return this.halt();
-    const to = this.next(p);
+    // The oldest crumb he hasn't reached.
+    const to = this.trail.ahead(this.c.position)[0] ?? p;
     const speed = d > RUN_FROM ? SPEED.run : d > JOG_FROM ? SPEED.jog : SPEED.walk;
     this.vel.set(to.x - this.c.position.x, 0, to.z - this.c.position.z).normalize().multiplyScalar(speed);
     this.c.setDesiredVelocity(this.vel);
@@ -64,34 +64,12 @@ export class FollowBrain implements ICharacterBrain {
     this.c.setDesiredVelocity(this.vel.set(0, 0, 0));
   }
 
-  private drop(p: Vector3): void {
-    const last = this.crumbs.at(-1);
-    if (last && flat(last, p) < CRUMB_GAP) return;
-    const spare = this.crumbs.length >= MAX_CRUMBS ? this.crumbs.shift() : undefined;
-    this.crumbs.push((spare ?? new Vector3()).copy(p));
-  }
-
-  /** The oldest crumb he hasn't reached; skips ahead to any he is already standing on. */
-  private next(p: Vector3): Vector3 {
-    for (let i = this.crumbs.length - 1; i >= 0; i--) {
-      if (flat(this.crumbs[i], this.c.position) > 1) continue;
-      this.crumbs.splice(0, i + 1);
-      break;
-    }
-    return this.crumbs[0] ?? p;
-  }
-
-  /** A few steps back along the player's own trail (always ground somebody has stood on). */
+  /** A few steps back along the player's own trail. */
   private catchUp(): void {
     const p = this.ctx.entities.player.position;
-    let at = this.crumbs[0] ?? p;
-    for (let i = this.crumbs.length - 1; i >= 0; i--) {
-      if (flat(this.crumbs[i], p) < BEHIND) continue;
-      at = this.crumbs[i];
-      break;
-    }
+    const at = this.trail.behind(p, BEHIND) ?? p;
     this.c.teleport(flat(at, p) > LOST ? p : at);
-    this.crumbs.length = 0;
+    this.trail.clear();
   }
 
   private unstick(dt: number): void {
@@ -155,9 +133,5 @@ export class Companion {
     c.brain = this.brain;
     this.brain = null;
   }
-}
-
-function flat(a: Vector3, b: Vector3): number {
-  return Math.hypot(a.x - b.x, a.z - b.z);
 }
 

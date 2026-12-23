@@ -6,6 +6,7 @@ import type { GameContext, ItemId } from '../../core/types';
 import type { Clock } from '../Clock';
 import type { DialogueEnv } from '../dialogue/types';
 import type { StoryState } from '../StoryState';
+import type { Activities } from './Activities';
 import type { Session } from './Session';
 
 /** Shared by every runtime piece: the game, our state, clock, effects and script liveness. */
@@ -15,6 +16,7 @@ export interface Rt {
   readonly clock: Clock;
   readonly env: DialogueEnv;
   readonly session: Session;
+  readonly acts: Activities;
 }
 
 /** 1234 → 'HK$1,234' (same format as the HUD). */

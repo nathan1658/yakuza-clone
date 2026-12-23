@@ -8,40 +8,19 @@
  * release() would hand their brains back and walk them home.
  */
 import { Vector3 } from 'three';
-import type { EncounterId, ICharacter, KaraokeResult, LocationId } from '../../core/types';
-import { canAct } from '../dialogue/DialogueManager';
+import type { ICharacter } from '../../core/types';
 import { anchor, approach, relative, yawTo } from '../runtime/place';
-import { RAIN_SONG } from '../scripts/karaoke';
 import { BROTHER, CHICKEN, DAI_LO_B, npcDef, spawnDefOf } from '../scripts/npcs';
 import { speaker } from '../scripts/speakers';
 import type { ChapterNo } from '../story/beats';
 import { CHAPTERS } from '../story/chapters';
-import type { Kit } from './Cutscene';
-import { behind, closeUp, craneUp, establishing, lowAngle, shoulderSpot, track, twoShot, yawDir } from './shots';
-
-export type Script = (k: Kit) => Promise<void>;
+import type { Kit, Script } from './Cutscene';
+import { behind, craneUp, establishing, lowAngle, shoulderSpot, track, twoShot, yawDir } from './shots';
+import { SIDE_SCENES } from './sideScenes';
+import { backOnFeet, besideOf, centroid, challenge, faceAll, fighters, moveTo } from './staging';
 
 /** Turns the ending crane off the line 山雞 ran in on, so he doesn't block the player. */
 const CRANE_OFFSET = 0.6;
-
-/** The encounter's fighters, prepared (standing, brains off), nearest the player first. */
-function fighters(k: Kit, id: EncounterId): ICharacter[] {
-  const from = k.player.position;
-  const cs = [...k.ctx.combat.prepareEncounter(id)];
-  return cs.sort((a, b) => a.position.distanceToSquared(from) - b.position.distanceToSquared(from));
-}
-
-function centroid(cs: readonly ICharacter[], fallback: Vector3): Vector3 {
-  if (cs.length === 0) return fallback.clone();
-  const sum = new Vector3();
-  for (const c of cs) sum.add(c.position);
-  return sum.divideScalar(cs.length);
-}
-
-/** Everyone still on their feet looks at `at`. */
-function faceAll(cs: readonly ICharacter[], at: Vector3): void {
-  for (const c of cs) if (canAct(c)) c.faceTowards(at);
-}
 
 /** A camera spot just past `group` as seen from `from`, a little off-axis. */
 function pastGroup(from: Vector3, group: Vector3): Vector3 {
@@ -144,26 +123,6 @@ async function ch2Ambush(k: Kit): Promise<void> {
   await k.shot(behind(p.position, centroid(gang, p.position), 3.5, 1.4));
 }
 
-/** Black, everyone to their marks, then the lights come back up on `at`. */
-async function moveTo(k: Kit, at: LocationId, stage: () => void): Promise<void> {
-  await k.fade(true, 0.7);
-  const a = anchor(k.ctx, at);
-  k.place(k.player, a.position, a.yaw);
-  stage();
-  await k.wait(0.4);
-}
-
-/** Two people squaring up: a slow wide, the words, the name card. */
-async function challenge(k: Kit, enc: EncounterId, open: () => Promise<void>): Promise<ICharacter | null> {
-  const [rival] = fighters(k, enc);
-  if (!rival) return null;
-  rival.faceTowards(k.player.position);
-  k.player.faceTowards(rival.position);
-  k.cut(twoShot(k.player.position, rival.position, 6, 6));
-  await open();
-  return rival;
-}
-
 /** 蝦叔 on the waterfront, sleeves rolled up. */
 async function ch2Lesson(k: Kit): Promise<void> {
   await moveTo(k, 'typhoon_lesson', () => {});
@@ -171,22 +130,6 @@ async function ch2Lesson(k: Kit): Promise<void> {
   const shrimp = await challenge(k, 'train_wingchun', () => k.fade(false, 0.8));
   await k.talk('ch2_lesson', shrimp);
   if (shrimp) await k.nameCard('shrimp', shrimp);
-}
-
-/** The bout is over: whoever fought as `body` gets up as himself again, facing the player. */
-async function backOnFeet(k: Kit, body: string, npc: string): Promise<ICharacter> {
-  await k.fade(true, 0.6);
-  const p = k.player;
-  const fallen = k.ctx.entities.getCharacter(body);
-  const spot = approach(fallen?.position ?? relative(k.ctx, 'typhoon_lesson', 2), p.position, 2.2);
-  if (fallen) k.ctx.entities.despawn(body);
-  k.place(p, p.position.clone(), yawTo(p.position, spot));
-  const who = k.spawn(spawnDefOf(npcDef(npc), spot, yawTo(spot, p.position)));
-  k.anim(who, 'idle');
-  k.cut(twoShot(p.position, spot, 6, 4));
-  await k.wait(0.3);
-  await k.fade(false, 0.6);
-  return who;
 }
 
 async function ch2LessonAfter(k: Kit): Promise<void> {
@@ -340,12 +283,6 @@ async function standOver(k: Kit, crow: ICharacter): Promise<void> {
   await k.walk(k.player, approach(k.player.position, crow.position, 1.4));
 }
 
-/** The spot `side` metres to the right (negative: left) of someone at `at` who faces `towards`. */
-function besideOf(at: Vector3, towards: Vector3, side: number): Vector3 {
-  const yaw = yawTo(at, towards);
-  return at.clone().add(new Vector3(-Math.cos(yaw) * side, 0, Math.sin(yaw) * side));
-}
-
 /** 山雞 first, out of breath; then 大佬B, who never hurries, with a brother holding back behind him. */
 async function brothersArrive(k: Kit): Promise<{ chicken: ICharacter; boss: ICharacter }> {
   const p = k.player.position;
@@ -386,113 +323,6 @@ async function ending(k: Kit): Promise<void> {
   await k.fade(true, 2);
 }
 
-/** 東星 collectors leaning on 魚蛋佬 at his stall. */
-async function debtCollectors(k: Kit): Promise<void> {
-  const p = k.player;
-  const collectors = fighters(k, 'substory_debt');
-  const debtor = k.actor('npc_debtor');
-  k.music('tension');
-  if (debtor) {
-    k.anim(debtor, 'cower');
-    faceAll(collectors, debtor.position);
-  }
-  await k.shot(behind(p.position, centroid(collectors, p.position), 2.8, 2.5));
-  await k.talk('debt_collectors', collectors[0] ?? null);
-  faceAll(collectors, p.position);
-}
-
-/** Where a take happens: up the lane from the camera, between the two lamps. */
-const TAKE = { back: -10, side: 1.6 } as const;
-
-/** 「Action！」: the lights are on and the extras have not been told to pull their punches. */
-async function filmAction(k: Kit): Promise<void> {
-  await k.fade(true, 0.5);
-  const mark = relative(k.ctx, 'hennessy_film', TAKE.back, TAKE.side);
-  k.place(k.player, mark, anchor(k.ctx, 'hennessy_film').yaw);
-  const crew = fighters(k, 'substory_film');
-  faceAll(crew, mark);
-  const director = k.actor('npc_director');
-  director?.faceTowards(mark);
-  k.cut(director ? behind(director.position, mark, 2.4, 5) : behind(mark, centroid(crew, mark), 3, 5));
-  await k.wait(0.3);
-  await k.fade(false, 0.5);
-  await k.talk('film_action', null, false);
-  k.sfx('ui_confirm');
-  await k.shot(lowAngle(k.player.position, k.player.facing, 1.2));
-}
-
-async function filmAfter(k: Kit): Promise<void> {
-  const director = k.actor('npc_director');
-  if (director) {
-    const p = k.player;
-    k.anim(director, 'idle');
-    k.cut(track(shoulderSpot(p.position, director.position, 1), () => director.position, 3, 45));
-    await k.walk(director, approach(director.position, p.position, 1.7), 4);
-  }
-  await k.talk('film_after', director);
-  await k.fade(true, 0.5);
-}
-
-/** 魚蛋嬸 leads the way into the alley and rolls up her sleeves. */
-async function hunggarSpar(k: Kit): Promise<void> {
-  await moveTo(k, 'percy_alley', () => {});
-  k.music('tension');
-  const auntie = await challenge(k, 'train_hunggar', () => k.fade(false, 0.8));
-  await k.talk('hunggar_spar', auntie);
-  if (auntie) await k.nameCard('auntie', auntie);
-}
-
-async function hunggarAfter(k: Kit): Promise<void> {
-  const auntie = await backOnFeet(k, 'boss_auntie', 'npc_auntie');
-  await k.talk('hunggar_after', auntie);
-  k.anim(k.player, 'bow');
-  await k.wait(1);
-  await k.fade(true, 0.5);
-}
-
-/** How long each angle of the duet is held (two bars). */
-const DUET_SHOT_SEC = 4.8;
-
-/** 浩南 and 莉莉 at the machine; the UI runs the song while the camera drifts round them. */
-export async function duet(k: Kit): Promise<KaraokeResult> {
-  const a = anchor(k.ctx, 'percy_karaoke');
-  const singer = k.actor('npc_singer');
-  await k.fade(true, 0.4);
-  k.place(k.player, relative(k.ctx, 'percy_karaoke', 0.2, 1.1), a.yaw);
-  if (singer) {
-    k.place(singer, a.position, a.yaw);
-    k.anim(singer, 'sing');
-  }
-  k.anim(k.player, 'sing');
-  let singing = true;
-  void drift(k, singer ?? k.player, () => singing);
-  await k.fade(false, 0.4);
-  try {
-    return await k.ctx.ui.playKaraoke(RAIN_SONG);
-  } finally {
-    singing = false;
-    k.check();
-  }
-}
-
-/** Slow angles on the two singers for as long as the song lasts. */
-async function drift(k: Kit, singer: ICharacter, on: () => boolean): Promise<void> {
-  const p = k.player;
-  const mid = p.position.clone().add(singer.position).multiplyScalar(0.5);
-  const yaw = singer.facing;
-  const angles = [
-    () => establishing(mid, yaw + Math.PI, 6.5, 2.2, DUET_SHOT_SEC),
-    () => closeUp(singer.position, yaw + 0.5, DUET_SHOT_SEC, 2, 'linear'),
-    () => twoShot(p.position, singer.position, DUET_SHOT_SEC, 3.4),
-    () => closeUp(p.position, yaw - 0.45, DUET_SHOT_SEC, 2, 'linear'),
-    () => establishing(mid, yaw + Math.PI + 0.7, 4.6, 1.2, DUET_SHOT_SEC),
-  ];
-  for (let i = 0; on() && k.alive(); i++) {
-    k.cut(angles[i % angles.length]());
-    await k.rt.clock.wait(DUET_SHOT_SEC);
-  }
-}
-
 export const SCENES = {
   intro,
   ch1_alley: ch1Alley,
@@ -510,11 +340,7 @@ export const SCENES = {
   ch4_crossing: ch4Crossing,
   ch4_crow: ch4Crow,
   ending,
-  debt_collectors: debtCollectors,
-  film_action: filmAction,
-  film_after: filmAfter,
-  hunggar_spar: hunggarSpar,
-  hunggar_after: hunggarAfter,
+  ...SIDE_SCENES,
 } satisfies Record<string, Script>;
 
 export type SceneId = keyof typeof SCENES;

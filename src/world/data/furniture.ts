@@ -5,7 +5,7 @@
  * Sized items use local axes: `w` along local X, `d` along local Z, the
  * serving/open "front" faces local +Z and the item is rotated by `yaw`.
  */
-import { CROSSINGS, HENNESSY, JUNCTION, ROADWORKS, TRAM_ISLANDS, WATER } from './layout';
+import { CROSSINGS, DANCE, HENNESSY, JUNCTION, RING, ROADWORKS, TRAM_ISLANDS, WATER } from './layout';
 import { centerX, centerZ, width } from './rect';
 
 export type FurnitureKind =
@@ -33,7 +33,15 @@ export type FurnitureKind =
   | 'karaokeBox'
   | 'filmCamera'
   | 'filmLight'
-  | 'filmCrates';
+  | 'filmCrates'
+  | 'laundryRack'
+  | 'diceTable'
+  | 'boombox'
+  | 'bulbPole'
+  | 'ringPost'
+  | 'ringRope'
+  | 'ringTable'
+  | 'photoTripod';
 
 export interface Furniture {
   readonly kind: FurnitureKind;
@@ -73,6 +81,14 @@ export const FURNITURE_SPEC: Record<FurnitureKind, { w: number; d: number; h: nu
   filmCamera: { w: 0.9, d: 0.9, h: 1.7, round: true },
   filmLight: { w: 0.7, d: 0.7, h: 2.6, round: true },
   filmCrates: { w: 1.4, d: 0.8, h: 1 },
+  laundryRack: { w: 3, d: 0.7, h: 2 },
+  diceTable: { w: 1.5, d: 0.85, h: 0.74 },
+  boombox: { w: 0.9, d: 0.5, h: 0.95 },
+  bulbPole: { w: 0.3, d: 0.3, h: 3.6, round: true },
+  ringPost: { w: 0.3, d: 0.3, h: 3.8, round: true },
+  ringRope: { w: 4, d: 0.12, h: 1.3 },
+  ringTable: { w: 1.4, d: 0.6, h: 0.78 },
+  photoTripod: { w: 0.8, d: 0.8, h: 1.5, round: true },
 };
 
 const HALF_PI = Math.PI / 2;
@@ -116,6 +132,8 @@ function hennessy(): Furniture[] {
   out.push(item('payphone', 20, 23.4, Math.PI));
   out.push(item('payphone', 56, 23.4, Math.PI));
   out.push(item('hawkerCart', -118, 22.8, Math.PI));
+  // 阿樂 waits all night by it for the neon to look right.
+  out.push(item('photoTripod', 45.2, 20.35, Math.PI - 0.4));
   for (const isl of TRAM_ISLANDS) {
     const z = isl.track === 'N' ? isl.rect.z0 + 0.25 : isl.rect.z1 - 0.25;
     out.push(item('tramShelter', centerX(isl.rect), z, isl.track === 'N' ? 0 : Math.PI, Math.min(8, width(isl.rect) - 6)));
@@ -147,6 +165,8 @@ function percy(): Furniture[] {
   // 金曲卡拉OK: the neon doorway, and the machine they put out on the pavement to pull people in.
   out.push(item('karaokeFront', -71.85, -70, HALF_PI));
   out.push(item('karaokeBox', -71.2, -72, HALF_PI));
+  // 玲姐's laundry works out of a rack on the pavement: the shop is one ironing board deep.
+  out.push(item('laundryRack', -56.45, -76, -HALF_PI));
   for (const z of [-20, -66, -92, -122]) out.push(item('bin', -71.6, z - 0.5));
   return out;
 }
@@ -200,6 +220,20 @@ function typhoon(): Furniture[] {
   out.push(item('taxi', -72, -153, HALF_PI, undefined, undefined, 0));
   out.push(item('bin', -70, -150.45));
   out.push(item('bin', -20, -150.45));
+  // 骰王明's table, and a stool either side for whoever is losing.
+  out.push(item('diceTable', -116.5, -152.2, Math.PI));
+  // The dancers' corner: four poles of fairground bulbs and a cassette player on a beer crate.
+  out.push(item('boombox', DANCE.x, DANCE.z + 3.7, Math.PI));
+  for (const [x, z] of DANCE.poles) out.push(item('bulbPole', x, z));
+  // 海旁擂台: trawler rope round four timbers, a gap on the west side for the brave.
+  const { half, gate } = RING;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) out.push(item('ringPost', RING.x + sx * half, RING.z + sz * half));
+  for (const s of [-1, 1]) {
+    out.push(item('ringRope', RING.x, RING.z + s * half, 0, half * 2));
+    out.push(item('ringRope', RING.x - half, RING.z + (s * (half + gate)) / 2, HALF_PI, half - gate));
+  }
+  out.push(item('ringRope', RING.x + half, RING.z, HALF_PI, half * 2));
+  out.push(item('ringTable', RING.x - half - 1.4, RING.z + 5.2, -HALF_PI));
   // Floating crab restaurant deck.
   out.push(item('counter', 20, -189.75, 0, 6, 1.5));
   for (const [x, z] of [[14.5, -186.5], [25.5, -186.5], [14.5, -192.5], [25.5, -192.5]]) out.push(item('tableSet', x, z));
@@ -223,6 +257,29 @@ function sogo(): Furniture[] {
 }
 
 export const FURNITURE: readonly Furniture[] = [...hennessy(), ...percy(), ...alley(), ...lanes(), ...typhoon(), ...sogo()];
+
+/** Bare bulbs strung overhead, end to end; dressing only, high enough to walk under. */
+export interface BulbString {
+  readonly from: readonly [x: number, y: number, z: number];
+  readonly to: readonly [x: number, y: number, z: number];
+  readonly hue: readonly number[];
+}
+
+const loop = (posts: ReadonlyArray<readonly [number, number]>, y: number, hue: readonly number[]): BulbString[] =>
+  posts.map(([x, z], i) => {
+    const [nx, nz] = posts[(i + 1) % posts.length]!;
+    return { from: [x, y, z], to: [nx, y, nz], hue };
+  });
+
+const FAIR = [0xffd070, 0xff5a4a, 0x6ad0ff, 0x8aff8a, 0xff8ad0] as const;
+const BARE = [0xffe0a8] as const;
+
+export const BULB_STRINGS: readonly BulbString[] = [
+  ...loop(DANCE.poles, 3.45, FAIR),
+  { from: [DANCE.poles[0][0], 3.45, DANCE.poles[0][1]], to: [DANCE.poles[2][0], 3.45, DANCE.poles[2][1]], hue: FAIR },
+  { from: [DANCE.poles[1][0], 3.45, DANCE.poles[1][1]], to: [DANCE.poles[3][0], 3.45, DANCE.poles[3][1]], hue: FAIR },
+  ...loop([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => [RING.x + sx! * RING.half, RING.z + sz! * RING.half] as const), 3.65, BARE),
+];
 
 /** Straight railing runs (x0,z0)→(x1,z1). Each becomes one thin collider and one merged mesh strip. */
 export interface Railing {

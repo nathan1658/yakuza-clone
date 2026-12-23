@@ -169,6 +169,47 @@ const phone = clip('phone', 4.0, true, [
 /** A mic held up to the mouth, the free hand reaching for the high notes; one sway every two beats. */
 const MIC: ArmTarget = { at: [-0.05, 1.47, 0.2], pole: [-1, -0.8, 0.2], hand: [-0.3, 0.2, 0.3] };
 
+/**
+ * Cha-cha, two bars at the tempo of the promenade cassette: rock back on the
+ * right, cha-cha-cha across, rock forward on the left, cha-cha-cha home. The
+ * hips settle over whichever leg takes the weight; the elbows keep the beat.
+ */
+const BEAT = 1 / 8;
+interface Step {
+  /** Where the pelvis is: across, and forward. */
+  x: number;
+  z?: number;
+  yaw: number;
+  /** Weight: 1 = left leg, -1 = right. */
+  on: 1 | -1;
+  l: Euler3;
+  r: Euler3;
+}
+const chaCha = (st: Step): Pose => {
+  const roll = st.on * 0.11;
+  const plant = (at: Euler3, side: 1 | -1) => ({ at: [at[0], ANKLE + at[1], at[2]] as Euler3, pitch: at[1] > 0.015 ? 0.35 : 0, yaw: side * 0.16 });
+  const pump = st.on * 0.07;
+  return body({
+    root: [st.x + st.on * 0.035, -0.035, st.z ?? 0], hips: [0, st.yaw, roll], spine: [0.02, -st.yaw * 0.7, -roll * 0.7], chest: [0, -st.yaw * 0.5, -roll * 0.5],
+    neck: [-0.04, st.yaw * 0.2, 0], head: [0, 0, st.on * 0.05],
+    feet: [plant(st.l, 1), plant(st.r, -1)],
+    armL: { at: [st.x + 0.3, 1.13 + pump, 0.2 - pump * 0.8], pole: [1, -0.7, -0.4], hand: [0, 0.5, 0.2] },
+    armR: { at: [st.x - 0.3, 1.13 - pump, 0.2 + pump * 0.8], pole: [-1, -0.7, -0.4], hand: [0, -0.5, -0.2] },
+  });
+};
+const dance = clip('dance', 3.93, true, [
+  key(0, chaCha({ x: 0.13, yaw: 0, on: 1, l: [0.23, 0, 0], r: [0.02, 0.03, 0] }), 'outCubic'),
+  key(BEAT, chaCha({ x: 0.1, z: -0.09, yaw: -0.3, on: -1, l: [0.23, 0.02, 0], r: [-0.01, 0, -0.27] }), 'outCubic'),
+  key(2 * BEAT, chaCha({ x: 0.12, yaw: 0.12, on: 1, l: [0.23, 0, 0], r: [0.01, 0.05, -0.1] }), 'outCubic'),
+  key(3 * BEAT, chaCha({ x: 0.03, yaw: 0, on: -1, l: [0.22, 0.03, 0], r: [-0.12, 0, 0] }), 'outQuad'),
+  key(3.5 * BEAT, chaCha({ x: -0.04, yaw: 0, on: 1, l: [0.04, 0, 0], r: [-0.13, 0.03, 0] }), 'outQuad'),
+  key(4 * BEAT, chaCha({ x: -0.13, yaw: 0, on: -1, l: [-0.02, 0.03, 0], r: [-0.23, 0, 0] }), 'outCubic'),
+  key(5 * BEAT, chaCha({ x: -0.1, z: 0.09, yaw: -0.26, on: 1, l: [0, 0, 0.27], r: [-0.23, 0.02, 0] }), 'outCubic'),
+  key(6 * BEAT, chaCha({ x: -0.12, yaw: 0.1, on: -1, l: [-0.01, 0.05, 0.1], r: [-0.23, 0, 0] }), 'outCubic'),
+  key(7 * BEAT, chaCha({ x: -0.03, yaw: 0, on: 1, l: [0.12, 0, 0], r: [-0.22, 0.03, 0] }), 'outQuad'),
+  key(7.5 * BEAT, chaCha({ x: 0.04, yaw: 0, on: -1, l: [0.13, 0.03, 0], r: [-0.04, 0, 0] }), 'outQuad'),
+]);
+
 const sing = clip('sing', 2.4, true, [
   key(0, stand({ ...HIP_L, neck: [-0.08, 0.1, 0], head: [-0.06, 0.05, 0.08], armR: MIC, armL: { at: [0.3, 1.05, 0.22], pole: [1, -0.6, -0.4], hand: [0, 0, 0.4] } }), 'inOutQuad'),
   key(0.25, stand({ ...HIP_R, neck: [-0.18, -0.05, 0], head: [-0.12, 0, -0.05], armR: MIC, armL: { at: [0.38, 1.35, 0.3], pole: [1, -0.6, -0.4], hand: [0, 0, 0.7] } }), 'inOutQuad'),
@@ -305,5 +346,5 @@ const sitGround = clip('sitGround', 4.0, true, [
 
 export const SOCIAL_CLIP_DEFS: readonly AnimClipDef[] = [
   talk, talkAngry, listen, nod, shrug, point, bow, crossArms, eat, drink, phone, cheer, cower, lean, smoke,
-  vendorIdle, taunt, victory, pickup, sitGround, sing,
+  vendorIdle, taunt, victory, pickup, sitGround, sing, dance,
 ];

@@ -93,7 +93,7 @@ export const VICTORY_SLOWMO = { scale: 0.25, dur: 1.0 } as const;
 
 export type ArchetypeId =
   | 'goon' | 'knifer' | 'bruiser' | 'lieutenant' | 'collector'
-  | 'tiger' | 'fai' | 'shrimp' | 'auntie' | 'boss';
+  | 'boxer' | 'tiger' | 'fai' | 'shrimp' | 'auntie' | 'thai' | 'boss';
 
 export interface Archetype {
   displayName: string;
@@ -192,6 +192,18 @@ export const ARCHETYPES: Readonly<Record<ArchetypeId, Archetype>> = {
     patterns: 'goon',
     exp: 60,
   },
+  boxer: {
+    displayName: '擂台拳手',
+    role: 'enemy',
+    presets: ['boxerA', 'boxerB'],
+    stats: { power: 1.1, defense: 0.95, speed: 1.1, poise: 20 },
+    reservedToken: false,
+    guardChance: 0.4,
+    pickupChance: 0,
+    cooldown: [1.4, 2.6],
+    patterns: 'boxer',
+    exp: 90,
+  },
   tiger: {
     displayName: '笑面虎',
     role: 'boss',
@@ -243,6 +255,19 @@ export const ARCHETYPES: Readonly<Record<ArchetypeId, Archetype>> = {
     patterns: 'auntie',
     idle: 'hgIdle',
     exp: 300,
+  },
+  thai: {
+    displayName: '鐵膝阿泰',
+    role: 'boss',
+    presets: ['thaiBoxer'],
+    stats: { power: 1, defense: 0.88, speed: 1.12, poise: 40 },
+    reservedToken: true,
+    guardChance: 0.35,
+    pickupChance: 0,
+    cooldown: [0.9, 1.7],
+    patterns: 'thai1',
+    idle: 'mtIdle',
+    exp: 450,
   },
   boss: {
     displayName: '烏鴉',

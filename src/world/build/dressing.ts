@@ -6,7 +6,8 @@
  * decoration, merged into the flat batch; nothing here is solid.
  */
 import { LOTS, FLOOR_H, GROUND_FLOOR_H, type Lot } from '../data/buildings';
-import type { FacadeStyle } from '../data/layout';
+import { BULB_STRINGS, type BulbString } from '../data/furniture';
+import { DANCE, RING, type FacadeStyle } from '../data/layout';
 import { centerX, centerZ, depth, width } from '../data/rect';
 import { mulberry32, pick, type Rng } from '../data/rng';
 import type { Batcher } from '../rendering/Batcher';
@@ -192,6 +193,41 @@ function rooftop(k: Kit, lot: Lot, r: Rng): void {
   if (r() < 0.2) k.box(k.glow, 0xff2010, x, z, y + 4.4, y + 4.55, 0.07, 0.07, 3);
 }
 
+/** A sagging flex with a bulb every so often. */
+function bulbs(k: Kit, s: BulbString): void {
+  const [dx, dy, dz] = [s.to[0] - s.from[0], s.to[1] - s.from[1], s.to[2] - s.from[2]];
+  const len = Math.hypot(dx, dz);
+  const n = Math.max(4, Math.round(len / 0.62));
+  const sag = len * 0.045;
+  k.begin({ x: s.from[0], z: s.from[2], yaw: Math.atan2(-dz, dx) });
+  const at = (u: number): number => s.from[1] + dy * u - sag * 4 * u * (1 - u);
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [i / n, (i + 1) / n];
+    k.sheet(k.flat, 0x141618, [[a * len, at(a) - 0.007, 0], [b * len, at(b) - 0.007, 0], [b * len, at(b) + 0.007, 0], [a * len, at(a) + 0.007, 0]]);
+    const u = (a + b) / 2;
+    k.box(k.flat, 0x141618, u * len, 0, at(u) - 0.05, at(u), 0.012, 0.012);
+    k.ball(s.hue[i % s.hue.length]!, u * len, at(u) - 0.085, 0, 0.042, 1.2, k.glow, 3.4);
+  }
+}
+
+/** Painted lines and a tarpaulin a finger off the concrete, where the promenade has been given a job. */
+function floors(k: Kit): void {
+  k.begin({ x: RING.x, z: RING.z, yaw: 0 });
+  const half = RING.half - 0.35;
+  k.box(k.flat, 0x54706e, 0, 0, 0, 0.006, half, half);
+  for (const s of [-1, 1]) {
+    k.box(k.flat, 0xe0dccc, 0, s * (half - 0.5), 0.006, 0.009, half - 0.44, 0.06);
+    k.box(k.flat, 0xe0dccc, s * (half - 0.5), 0, 0.006, 0.009, 0.06, half - 0.44);
+    // Where the two of them start from.
+    k.box(k.flat, 0xe0dccc, s * 1.4, 0, 0.006, 0.009, 0.05, 0.7);
+  }
+  // Seams of the canvas.
+  for (let i = -3; i <= 3; i++) k.box(k.flat, 0x46605e, i * 2.1, 0, 0.006, 0.0075, 0.02, half);
+  k.begin({ x: DANCE.x, z: DANCE.z, yaw: 0 });
+  // Offcuts of lino, laid like a chessboard, so their shoes slide.
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) k.box(k.flat, (i + j) % 2 ? 0x8a3a34 : 0xb8a888, -3 + i * 1.2, -2.4 + j * 1.2, 0, 0.006, 0.59, 0.59);
+}
+
 export function buildDressing(b: Batcher<MatKey>): void {
   const k = new Kit(b, []);
   for (const lot of LOTS) {
@@ -210,4 +246,6 @@ export function buildDressing(b: Batcher<MatKey>): void {
     k.begin({ x: centerX(lot.rect), z: centerZ(lot.rect), yaw: 0 });
     rooftop(k, lot, r);
   }
+  for (const s of BULB_STRINGS) bulbs(k, s);
+  floors(k);
 }

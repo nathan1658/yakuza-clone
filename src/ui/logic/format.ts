@@ -24,3 +24,9 @@ export function formatFightTime(sec: number): string {
   const s = ((tenths % 600) / 10).toFixed(1).padStart(4, '0');
   return `${m}:${s}`;
 }
+
+/** A countdown: 83 → '1:23'. */
+export function clockText(sec: number): string {
+  const s = Math.max(0, Math.ceil(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}

@@ -21,8 +21,8 @@ const inBounds = (x: number, z: number): boolean =>
 describe('locations and hotspots', () => {
   const ids = Object.keys(LOCATIONS) as LocationId[];
 
-  it('has all 25 anchors, walkable, in bounds, on the ground', () => {
-    expect(ids).toHaveLength(25);
+  it('has all 30 anchors, walkable, in bounds, on the ground', () => {
+    expect(ids).toHaveLength(30);
     for (const id of ids) {
       const { position: p, yaw } = LOCATIONS[id];
       expect(inBounds(p.x, p.z), id).toBe(true);
@@ -34,10 +34,10 @@ describe('locations and hotspots', () => {
 
   it('puts each anchor in the expected zone', () => {
     const expected: Record<ZoneId, LocationId[]> = {
-      percy: ['player_start', 'percy_curry_fishball', 'percy_alley', 'percy_north', 'percy_payphone', 'percy_karaoke'],
-      hennessy: ['hennessy_center', 'hennessy_newsstand', 'hennessy_payphone', 'substory_pager', 'substory_debt', 'hennessy_film'],
+      percy: ['player_start', 'percy_curry_fishball', 'percy_alley', 'percy_north', 'percy_payphone', 'percy_karaoke', 'percy_laundry'],
+      hennessy: ['hennessy_center', 'hennessy_newsstand', 'hennessy_payphone', 'substory_pager', 'substory_debt', 'hennessy_film', 'hennessy_photo'],
       sogo: ['sogo_crossing', 'sogo_plaza', 'sogo_plaza_entry', 'sogo_payphone', 'sogo_dai_pai_dong'],
-      typhoon: ['typhoon_entry', 'typhoon_promenade', 'typhoon_pier', 'typhoon_crab_boat', 'typhoon_payphone', 'typhoon_lesson'],
+      typhoon: ['typhoon_entry', 'typhoon_promenade', 'typhoon_pier', 'typhoon_crab_boat', 'typhoon_payphone', 'typhoon_lesson', 'typhoon_dance', 'typhoon_dice', 'typhoon_ring'],
     };
     for (const [zone, locs] of Object.entries(expected)) {
       for (const id of locs) expect(zoneAt(LOCATIONS[id].position.x, LOCATIONS[id].position.z), id).toBe(zone);

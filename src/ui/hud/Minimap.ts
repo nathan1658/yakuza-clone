@@ -148,7 +148,7 @@ export class Minimap {
     const rim = this.r - this.w * 0.035;
     for (const m of this.ctx.narrative.getActiveMarkers()) {
       const p = toRadar(m.position.x - px, m.position.z - pz, yaw, this.k, rim, this.p);
-      const story = m.kind === 'main' || m.kind === 'substory' || m.id === pinned;
+      const story = m.kind === 'main' || m.kind === 'task' || m.kind === 'substory' || m.id === pinned;
       if (p.clamped && !story) continue;
       if (p.clamped) this.drawArrow(c, p, MARKER_STYLE[m.kind].color);
       else this.drawMarker(c + p.x, c + p.y, m.kind, t);
@@ -157,7 +157,7 @@ export class Minimap {
 
   private drawMarker(x: number, y: number, kind: QuestMarker['kind'], t: number): void {
     const s = this.w * 0.03;
-    if (kind === 'main') this.drawPulse(x, y, s, t);
+    if (kind === 'main' || kind === 'task') this.drawPulse(x, y, s, t, MARKER_STYLE[kind].color);
     if (kind === 'save') {
       this.glyph(MARKER_STYLE.save.icon, x, y, s * 2.2, MARKER_STYLE.save.color, 'sans');
       return;
@@ -172,7 +172,7 @@ export class Minimap {
     }
     g.beginPath();
     if (kind === 'shop') g.arc(x, y - s * 0.4, s * 0.75, 0, Math.PI * 2);
-    else diamond(g, x, y, kind === 'main' ? s * 1.25 : s);
+    else diamond(g, x, y, kind === 'main' || kind === 'task' ? s * 1.25 : s);
     g.fillStyle = MARKER_STYLE[kind].color;
     g.fill();
     g.lineWidth = Math.max(1, this.w * 0.008);
@@ -180,13 +180,13 @@ export class Minimap {
     g.stroke();
   }
 
-  /** Expanding ring behind the main-story marker. */
-  private drawPulse(x: number, y: number, s: number, t: number): void {
+  /** Expanding ring behind wherever he is wanted next. */
+  private drawPulse(x: number, y: number, s: number, t: number, color: string): void {
     const g = this.g;
     const pulse = (t * 1.2) % 1;
     g.globalAlpha = 1 - pulse;
     g.lineWidth = Math.max(1, this.w * 0.008);
-    g.strokeStyle = MARKER_STYLE.main.color;
+    g.strokeStyle = color;
     g.beginPath();
     g.arc(x, y, s * (1 + pulse * 1.6), 0, Math.PI * 2);
     g.stroke();

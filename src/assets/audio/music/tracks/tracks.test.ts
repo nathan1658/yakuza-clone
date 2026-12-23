@@ -6,7 +6,7 @@ import { TRACKS } from './index';
 
 const IDS: TrackId[] = [
   'title', 'explore_night', 'explore_harbour', 'tension',
-  'combat_street', 'combat_duel', 'combat_boss', 'victory', 'ending', 'karaoke',
+  'combat_street', 'combat_duel', 'combat_boss', 'victory', 'ending', 'karaoke', 'chacha',
 ];
 
 describe('tracks', () => {

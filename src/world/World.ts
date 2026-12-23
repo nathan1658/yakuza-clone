@@ -244,6 +244,10 @@ export class World implements IWorld, GameSystem {
     return isWalkableXZ(position.x, position.z);
   }
 
+  getTrams(): readonly Vector3[] {
+    return this.trams?.places ?? [];
+  }
+
   addTrigger(def: TriggerDef): void {
     this.triggers.add(def);
   }

@@ -78,7 +78,7 @@ export const BEATS: readonly BeatDef[] = [
     quest: { id: 'main_ch1', stage: 'aftermath' },
     trigger: { kind: 'auto' },
     sets: { ch1_done: true, substories_unlocked: true, random_on: true },
-    unlocks: ['sub_debt', 'sub_pager', 'sub_film'],
+    unlocks: ['sub_debt', 'sub_pager', 'sub_film', 'sub_delivery', 'sub_cat'],
   },
   {
     id: 'ch2_go_typhoon',
@@ -106,7 +106,7 @@ export const BEATS: readonly BeatDef[] = [
     trigger: { kind: 'auto' },
     encounter: 'train_wingchun',
     sets: { ch2_done: true },
-    unlocks: ['sub_hunggar', 'sub_karaoke'],
+    unlocks: ['sub_hunggar', 'sub_karaoke', 'sub_tail', 'sub_dice'],
     style: 'wingChun',
   },
   {
@@ -142,6 +142,7 @@ export const BEATS: readonly BeatDef[] = [
     quest: { id: 'main_ch3', stage: 'truth' },
     trigger: { kind: 'auto' },
     sets: { ch3_done: true },
+    unlocks: ['sub_photo', 'sub_ring'],
   },
   {
     id: 'ch4_crossing',

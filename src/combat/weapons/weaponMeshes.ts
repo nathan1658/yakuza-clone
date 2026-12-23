@@ -7,7 +7,7 @@
  */
 import {
   BoxGeometry, BufferGeometry, CatmullRomCurve3, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, LatheGeometry, Mesh,
-  MeshStandardMaterial, Shape, TubeGeometry, Vector2, Vector3, type Material,
+  MeshStandardMaterial, Shape, TubeGeometry, Vector2, Vector3, type Material, type Texture,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { WeaponKind } from '../../core/types';
@@ -35,9 +35,11 @@ interface Blueprint {
 
 type V3 = readonly [number, number, number];
 
+/** What the steel and glass mirror. Without it metal has nothing to reflect and renders black. */
+let surroundings: Texture | null = null;
+
 const mat = (color: number, roughness: number, metalness = 0, opacity = 1): MeshStandardMaterial =>
-  // Nothing for metal to mirror here (no environment map): keep metalness low or it goes black.
-  new MeshStandardMaterial({ color, roughness, metalness, transparent: opacity < 1, opacity });
+  new MeshStandardMaterial({ color, roughness, metalness, transparent: opacity < 1, opacity, envMap: surroundings });
 
 /** Everything of one material as one geometry; indexed and unindexed pieces mix. */
 function part(material: Material, ...geos: BufferGeometry[]): Part {
@@ -66,7 +68,7 @@ const lathe = (profile: readonly (readonly [number, number])[], segments = 18): 
 
 /** 摺凳: chromed tube, folded flat, with a maroon vinyl seat and back. */
 function chair(): Blueprint {
-  const steel = mat(0xaeb3ba, 0.3, 0.25);
+  const steel = mat(0xc4c9d0, 0.24, 0.85);
   const vinyl = mat(0x8e2323, 0.42);
   const rubber = mat(0x151617, 0.9);
   // Two hairpins of tube nested in each other: the back frame and the legs that fold into it.
@@ -138,7 +140,7 @@ function cone(): Blueprint {
 
 /** Large beer bottle, neck in the fist: turned glass, crown cap, front and neck labels. */
 function bottle(): Blueprint {
-  const glass = mat(0x1d5a22, 0.08, 0.05, 0.86);
+  const glass = mat(0x1d5a22, 0.06, 0, 0.86);
   const label = (r: number, y0: number, y1: number): BufferGeometry => lathe([[r, y0], [r, y1]], 18);
   return {
     half: [0.035, 0.12, 0.035],
@@ -146,7 +148,7 @@ function bottle(): Blueprint {
     grip: [0, -0.1, 0],
     parts: [
       part(glass, lathe([[0.001, 0.112], [0.022, 0.114], [0.031, 0.119], [0.035, 0.113], [0.0355, 0.02], [0.034, 0.002], [0.027, -0.022], [0.017, -0.048], [0.0135, -0.07], [0.013, -0.108], [0.0155, -0.11], [0.0155, -0.118], [0.012, -0.12]])),
-      part(mat(0xc8a030, 0.3, 0.3), lathe([[0.001, -0.127], [0.013, -0.1265], [0.0165, -0.123], [0.0165, -0.116]], 14)),
+      part(mat(0xd8b048, 0.3, 0.8), lathe([[0.001, -0.127], [0.013, -0.1265], [0.0165, -0.123], [0.0165, -0.116]], 14)),
       part(mat(0xe9dfba, 0.7), label(0.0362, 0.03, 0.095)),
       part(mat(0xb01818, 0.6), label(0.0366, 0.048, 0.078), label(0.0166, -0.066, -0.05)),
     ],
@@ -155,10 +157,10 @@ function bottle(): Blueprint {
 
 /** 西瓜刀: a long blade ground to an edge, square at the tip, on a cloth-taped handle. */
 function knife(): Blueprint {
-  const steel = mat(0xb4bcc6, 0.24, 0.3);
-  const edge = mat(0xf2f6fa, 0.14, 0.2);
+  const steel = mat(0xc2cad4, 0.26, 0.85);
+  const edge = mat(0xf2f6fa, 0.12, 0.8);
   const tape = mat(0x86201c, 0.9);
-  const brass = mat(0x9a7a3a, 0.4, 0.3);
+  const brass = mat(0xc09a4c, 0.34, 0.85);
   // Cross-section: a 4 mm spine at -x, flat sides, ground from x = 0.012 down to nothing at the edge.
   const strip = (pts: readonly (readonly [number, number])[], y0: number, y1: number, slant: number): BufferGeometry => {
     const pos: number[] = [];
@@ -200,9 +202,10 @@ const BUILDERS: Readonly<Record<WeaponKind, () => Blueprint>> = {
 /** Geometry and materials are built once per kind and shared by every copy. */
 const cache = new Map<WeaponKind, Blueprint>();
 
-export function buildWeaponModel(kind: WeaponKind): WeaponModel {
+export function buildWeaponModel(kind: WeaponKind, env: Texture | null): WeaponModel {
   let bp = cache.get(kind);
   if (!bp) {
+    surroundings = env;
     bp = BUILDERS[kind]();
     cache.set(kind, bp);
   }

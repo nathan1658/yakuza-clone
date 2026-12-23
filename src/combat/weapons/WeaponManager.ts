@@ -331,7 +331,7 @@ export class WeaponManager {
 
   private create(kind: WeaponKind, home: PropSpawn | null): WeaponProp {
     const spec = WEAPONS[kind];
-    const w = new WeaponProp(`weapon_${++this.serial}`, kind, spec, buildWeaponModel(kind), home);
+    const w = new WeaponProp(`weapon_${++this.serial}`, kind, spec, buildWeaponModel(kind, this.hub.ctx.world.environment), home);
     this.list.push(w);
     this.hub.ctx.interactions.register(this.interactable(w));
     return w;

@@ -75,6 +75,21 @@ export class Kit {
     );
   }
 
+  /** Square bar of half thickness `t` between two local points: tripod legs, trestles, stays. */
+  strut(m: MeshBuilder, hex: number, a: readonly [number, number, number], b: readonly [number, number, number], t: number): void {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
+    const l = Math.hypot(...d) || 1;
+    // Any two directions square to it: the first lies flat unless the bar stands bolt upright.
+    const flat = Math.hypot(d[0], d[2]);
+    const u = flat > 1e-4 ? ([-d[2] / flat, 0, d[0] / flat] as const) : ([1, 0, 0] as const);
+    const v = [(d[1] * u[2] - d[2] * u[1]) / l, (d[2] * u[0] - d[0] * u[2]) / l, (d[0] * u[1] - d[1] * u[0]) / l] as const;
+    const at = (p: readonly [number, number, number], i: number, j: number): readonly [number, number, number] =>
+      [p[0] + (u[0] * i + v[0] * j) * t, p[1] + (u[1] * i + v[1] * j) * t, p[2] + (u[2] * i + v[2] * j) * t];
+    for (const [i, j] of [[1, 1], [-1, 1], [-1, -1], [1, -1]] as const) {
+      this.quad(m, hex, [at(a, i, j), at(a, -j, i), at(b, -j, i), at(b, i, j)]);
+    }
+  }
+
   /** Both faces of a thin sheet (cloth, paper, canvas). */
   sheet(m: MeshBuilder, hex: number, pts: ReadonlyArray<readonly [number, number, number]>): void {
     this.quad(m, hex, pts);

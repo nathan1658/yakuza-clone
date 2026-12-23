@@ -167,6 +167,14 @@ const TABLE = {
   a_twin: def('hgTwin', 22, { ...HEAVY, reach: 1.5, reaction: 'knockdown', knockback: 2.4, telegraph: 0.5, hyperArmor: true, lunge: 3 }),
   a_sweep: def('hgSweep', 20, { ...KICK, reach: 1.65, arc: 360 * DEG, reaction: 'knockdown', knockback: 0.8, telegraph: 0.5, hyperArmor: true }),
 
+  // --- 鐵膝阿泰: eight limbs, and the one you watch is never the one that lands --
+  m_low: def('mtLowKick', 11, { ...KICK, reach: 1.4, arc: 110 * DEG, reaction: 'heavy', telegraph: 0.14 }),
+  m_teep: def('frontKick', 12, { ...KICK, reach: 1.55, arc: 60 * DEG, reaction: 'knockback', knockback: 2.4, guardBreak: true, telegraph: 0.26 }),
+  m_elbow: def('wcElbow', 17, { ...HEAVY, reach: 1.25, reaction: 'heavy', lunge: 3.5, telegraph: 0.12 }),
+  m_round: def('roundhouse', 23, { ...KICK, reach: 1.6, arc: 150 * DEG, reaction: 'knockdown', knockback: 1.8, telegraph: 0.38 }),
+  m_knee: def('mtKnee', 27, { ...HEAVY, sfx: 'kick', reach: 1.45, reaction: 'knockdown', knockback: 2.4, guardBreak: true, lunge: 7, telegraph: 0.44 }),
+  m_counter: def('wcElbow', 18, { ...HEAVY, reach: 1.4, arc: 120 * DEG, reaction: 'knockdown', knockback: 1.4, hyperArmor: true, lunge: 4 }),
+
   // --- 山雞, on our side ----------------------------------------------------------
   c_jab: def('jab', 8, { lunge: 3 }),
   c_cross: def('cross', 9, { lunge: 3 }),
@@ -212,6 +220,9 @@ export const PATTERNS = {
   fai2: [['f_punch1', 'f_punch2', 'f_punch1', 'f_elbow'], ['f_flurry'], ['f_kick', 'f_palm'], ['f_punch1', 'f_punch2', 'f_palm']],
   shrimp: [['f_punch1', 'f_punch2'], ['f_punch1', 'f_punch2', 'f_elbow'], ['f_palm']],
   auntie: [['a_claw', 'a_claw2'], ['a_twin'], ['a_sweep']],
+  boxer: [['g_jab', 'g_cross'], ['g_jab', 'g_hook'], ['g_jab', 'g_cross', 'g_hook'], ['g_hook', 'lt_roundhouse']],
+  thai1: [['m_low', 'm_low'], ['m_teep'], ['m_low', 'm_elbow'], ['m_round']],
+  thai2: [['m_low', 'm_low', 'm_round'], ['m_knee'], ['m_teep', 'm_knee'], ['m_elbow', 'm_elbow', 'm_round'], ['m_low', 'm_elbow', 'm_knee']],
   ally: [['c_jab', 'c_cross', 'c_hook'], ['c_jab', 'c_kick'], ['c_kick']],
 } as const satisfies Record<string, readonly (readonly MoveId[])[]>;
 
