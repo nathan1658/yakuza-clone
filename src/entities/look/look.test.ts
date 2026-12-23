@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Accessory, BottomStyle, CharacterAppearance, HairStyle, TopStyle } from '../../core/types';
-import { BONES } from '../rig/skeleton';
-import { buildCharacterGeometry } from './build';
+import { SKIN_BONES } from '../rig/skeleton';
+import { acquireLook, buildCharacterGeometry, releaseLook } from './build';
 import { PRESETS, randomLook } from './presets';
 
 const HAIR: HairStyle[] = ['long', 'short', 'slick', 'bald', 'spiky', 'perm', 'bun', 'crew'];
-const TOPS: TopStyle[] = ['tshirt', 'shirt', 'hawaiian', 'tank', 'jacket', 'leather', 'suit', 'apron', 'vest', 'singlet'];
+const TOPS: TopStyle[] = ['tshirt', 'shirt', 'hawaiian', 'tank', 'jacket', 'leather', 'suit', 'apron', 'vest', 'singlet', 'bare'];
 const BOTTOMS: BottomStyle[] = ['jeans', 'slacks', 'shorts', 'skirt'];
-const ACCESSORIES: Accessory[] = ['sunglasses', 'goldChain', 'cigarette', 'watch', 'headband', 'tattooArms', 'earring', 'glasses', 'cap'];
+const ACCESSORIES: Accessory[] = ['sunglasses', 'goldChain', 'cigarette', 'watch', 'headband', 'tattooArms', 'earring', 'glasses', 'cap', 'wraps'];
 
 const max = (a: ArrayLike<number>): number => {
   let m = -Infinity;
@@ -25,26 +25,43 @@ function check(a: CharacterAppearance): void {
   const { geometry: g, proportions: p } = buildCharacterGeometry(a);
   const n = g.getAttribute('position').count;
   expect(n).toBeGreaterThan(300);
-  for (const name of ['normal', 'color', 'accent', 'mat', 'ao', 'skinIndex', 'skinWeight', 'hullNormal']) {
+  for (const name of ['normal', 'color', 'accent', 'mat', 'ao', 'skinIndex', 'skinWeight', 'hullNormal', 'face']) {
     expect(g.getAttribute(name).count, name).toBe(n);
   }
   const skin = g.getAttribute('skinIndex').array;
-  expect(max(skin)).toBeLessThan(BONES.length);
+  expect(max(skin)).toBeLessThan(SKIN_BONES.length);
   const idx = g.index!.array;
   expect(max(idx)).toBeLessThan(n);
   const pos = g.getAttribute('position');
   let top = -Infinity;
   let bottom = Infinity;
+  let broken = 0;
   for (let i = 0; i < n; i++) {
-    expect(Number.isFinite(pos.getX(i) + pos.getY(i) + pos.getZ(i))).toBe(true);
+    if (!Number.isFinite(pos.getX(i) + pos.getY(i) + pos.getZ(i))) broken++;
     top = Math.max(top, pos.getY(i));
     bottom = Math.min(bottom, pos.getY(i));
   }
+  expect(broken).toBe(0);
   expect(bottom).toBeGreaterThan(-0.02);
   expect(bottom).toBeLessThan(0.03);
   expect(top).toBeGreaterThan(p.H * 0.95);
   expect(top).toBeLessThan(p.H * 1.12);
 }
+
+describe('shared looks', () => {
+  it('gives everyone in the same clothes one mesh, and frees it with the last of them', () => {
+    const look = { ...PRESETS.debtor, detail: 0.6 };
+    const a = acquireLook(look).geometry;
+    expect(acquireLook(look).geometry).toBe(a);
+    let freed = 0;
+    a.addEventListener('dispose', () => freed++);
+    releaseLook(look);
+    expect(freed).toBe(0);
+    releaseLook(look);
+    expect(freed).toBe(1);
+    expect(acquireLook(look).geometry).toBe(a);
+  });
+});
 
 describe('look', () => {
   it('builds every preset', () => {

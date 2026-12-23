@@ -61,6 +61,12 @@ export const JUNCTION = rect(50, 110, 0, 24);
 /** Boss arena: nothing solid within this XZ radius of the plaza centre. */
 export const ARENA = { x: 85, z: 33, radius: 14 } as const;
 
+/** The boxing ring on the promenade: a roped square, a gap of 2 × `gate` in its west side. */
+export const RING = { x: 38, z: -160, half: 8, gate: 2 } as const;
+
+/** The dancers' corner, under its four poles of bulbs. */
+export const DANCE = { x: -130, z: -156.5, poles: [[-134.5, -160.3], [-125.5, -160.3], [-125.5, -152.2], [-134.5, -152.2]] } as const;
+
 export const WATER = {
   shoreZ: -175,
   level: -1.3,

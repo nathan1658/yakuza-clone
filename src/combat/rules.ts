@@ -3,8 +3,9 @@
  * dodge timing. No scene, no ctx — everything here is unit tested.
  */
 import { wrapAngle, yawTo } from '../core/math';
+import type { Difficulty } from '../core/types';
 import type { HitKind, MoveDef, ReactionKind } from './moves';
-import { DODGE, GUARD_FACTOR, HEAT } from './tables';
+import { DODGE, GUARD_FACTOR, HEAT, MERCY } from './tables';
 
 export function computeDamage(base: number, power: number, defense: number, guarded: boolean): number {
   return Math.max(1, Math.round(base * power * defense * (guarded ? GUARD_FACTOR : 1)));
@@ -86,8 +87,13 @@ export class HeatMeter {
   value = 0;
   private sinceGain = 0;
 
+  /** Learnt skills: gains count for more, and nothing drains. */
+  gain = 1;
+  steady = false;
+
   /** Returns whether the value changed and whether it just became ready. */
-  add(amount: number): { changed: boolean; crossedReady: boolean } {
+  add(raw: number): { changed: boolean; crossedReady: boolean } {
+    const amount = raw > 0 ? raw * this.gain : raw;
     const before = this.value;
     this.value = Math.min(HEAT.max, Math.max(0, before + amount));
     if (amount > 0) this.sinceGain = 0;
@@ -97,7 +103,7 @@ export class HeatMeter {
   /** Drains after a pause without gains. Returns true when the whole-number value changed. */
   tick(dt: number, inCombat: boolean): boolean {
     this.sinceGain += dt;
-    if (!inCombat || this.sinceGain < HEAT.drainDelay || this.value <= 0) return false;
+    if (!inCombat || this.steady || this.sinceGain < HEAT.drainDelay || this.value <= 0) return false;
     const before = Math.floor(this.value);
     this.value = Math.max(0, this.value - HEAT.drainRate * dt);
     return Math.floor(this.value) !== before;
@@ -148,16 +154,25 @@ export class AttackTokens {
 
 export const BOSS_PHASE_RATIOS = [0.66, 0.33] as const;
 
-export function bossPhaseFor(hpRatio: number): 1 | 2 | 3 {
-  return hpRatio < BOSS_PHASE_RATIOS[1] ? 3 : hpRatio < BOSS_PHASE_RATIOS[0] ? 2 : 1;
+/** The phase that goes with an HP share, given the shares at which each later phase starts. */
+export function bossPhaseFor(hpRatio: number, ratios: readonly number[] = BOSS_PHASE_RATIOS): number {
+  let phase = 1;
+  for (const r of ratios) if (hpRatio < r) phase++;
+  return phase;
 }
 
 /**
  * New boss HP after a hit: one hit can't skip a phase (each threshold stops the
- * damage so every phase transition plays), and only the finisher kills.
+ * damage so every phase transition plays), and where a finisher waits at the
+ * end only that kills.
  */
-export function clampBossHp(hp: number, damage: number, maxHp: number, phase: number): number {
-  const floor = phase < BOSS_PHASE_RATIOS.length + 1 ? Math.ceil(maxHp * BOSS_PHASE_RATIOS[phase - 1]) - 1 : 1;
+export function clampBossHp(
+  hp: number, damage: number, maxHp: number, phase: number,
+  ratios: readonly number[] = BOSS_PHASE_RATIOS, finisher = true,
+): number {
+  const last = phase > ratios.length;
+  if (last && !finisher) return Math.max(0, hp - damage);
+  const floor = last ? 1 : Math.ceil(maxHp * ratios[phase - 1]) - 1;
   return Math.max(Math.min(hp, Math.max(floor, 1)), hp - damage);
 }
 
@@ -186,10 +201,23 @@ export function dodgeClipFor(facing: number, vx: number, vz: number): DodgeClip 
   return left > 0 ? 'dodgeL' : 'dodgeR';
 }
 
+/**
+ * A struck guard is a parry when it went up just before the blow landed.
+ * `left` is what remains of the window; throws can't be slapped aside.
+ */
+export function isParry(guarding: boolean, frontal: boolean, left: number, kind: HitKind): boolean {
+  return guarding && frontal && left > 0 && kind !== 'throw' && kind !== 'environment';
+}
+
 export type DodgeOutcome = 'hit' | 'perfect' | 'evade';
 
 /** What happens to a hit arriving `t` seconds into a dodge. */
 export function dodgeOutcome(t: number): DodgeOutcome {
   if (t < DODGE.iFrom || t > DODGE.iTo) return 'hit';
   return t <= DODGE.perfectTo ? 'perfect' : 'evade';
+}
+
+/** The share of an enemy's damage that lands after losing this fight `losses` times. */
+export function mercyFor(losses: number, difficulty: Difficulty): number {
+  return difficulty === 'hard' ? 1 : Math.max(MERCY.floor, 1 - MERCY.step * losses);
 }

@@ -63,12 +63,12 @@ export function wrapX(x: number): number {
 }
 
 /** Distance travelling `dir` from `from` to `to`, round the loop: [0, LOOP). */
-function ahead(from: number, to: number, dir: number): number {
+export function ahead(from: number, to: number, dir: number): number {
   return ((((to - from) * dir) % LOOP) + LOOP) % LOOP;
 }
 
 /** As ahead(), but negative when `to` is nearer behind: [-LOOP/2, LOOP/2). */
-function offset(from: number, to: number, dir: number): number {
+export function offset(from: number, to: number, dir: number): number {
   const d = ahead(from, to, dir);
   return d < LOOP / 2 ? d : d - LOOP;
 }

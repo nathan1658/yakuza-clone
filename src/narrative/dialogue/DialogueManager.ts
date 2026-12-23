@@ -12,6 +12,12 @@ import { speaker, type SpeakerKey } from '../scripts/speakers';
 import { applyEffects, evalCondition } from './logic';
 import type { Choice, DialogueEnv, DialogueGraph, DialogueNode, Line } from './types';
 
+/** Raised once when the player skips a scene. */
+export interface SkipSignal {
+  readonly on: boolean;
+  readonly fired: Promise<void>;
+}
+
 export interface RunOptions {
   /** Who the player talks to (the player faces them on their own lines). */
   partner?: ICharacter | null;
@@ -19,6 +25,8 @@ export interface RunOptions {
   alive?: () => boolean;
   /** Before each line: speaker and the one they address (cutscene cameras). */
   onLine?: (speaker: ICharacter | null, listener: ICharacter | null) => void;
+  /** Once raised, lines pass unseen; choices are still asked and effects still apply. */
+  skip?: SkipSignal;
 }
 
 const ABORT = -2;
@@ -62,6 +70,8 @@ function choiceViews(node: DialogueNode, env: DialogueEnv): DialogueLineView['ch
 export async function sayLine(
   ctx: GameContext, line: Line, opts: RunOptions = {}, choices?: DialogueLineView['choices'],
 ): Promise<number> {
+  const skip = choices ? undefined : opts.skip;
+  if (skip?.on) return -1;
   const sp = speaker(line.speaker);
   const actor = actorFor(ctx, line.speaker);
   const listener = listenerFor(ctx, line, actor, opts.partner ?? null);
@@ -72,11 +82,19 @@ export async function sayLine(
   const view: DialogueLineView = { speaker: sp.name, text: line.text, speakerColor: sp.color };
   if (line.gloss) view.gloss = line.gloss;
   if (choices) view.choices = choices;
+  actor?.rig.speak(speechSec(line.text));
   try {
-    return await ctx.ui.presentLine(view);
+    const shown = ctx.ui.presentLine(view);
+    return await (skip ? Promise.race([shown, skip.fired.then(() => -1)]) : shown);
   } finally {
+    actor?.rig.speak(0);
     restore();
   }
+}
+
+/** How long a line takes to say aloud: a syllable a character. */
+export function speechSec(text: string): number {
+  return Math.min(6, 0.2 + [...text].length * 0.17);
 }
 
 /** The character voicing a speaker: fixed id, else the nearest living one wearing that name. */
@@ -100,6 +118,13 @@ function listenerFor(ctx: GameContext, line: Line, actor: ICharacter | null, par
   return actor === player ? partner : player;
 }
 
+/** Held clips that keep someone low: they are looked down on, and talk without getting up. */
+const LOW: ReadonlySet<AnimClip> = new Set(['sitGround', 'cower']);
+
+export function isLow(c: ICharacter): boolean {
+  return !canAct(c) || LOW.has(c.idleClip);
+}
+
 /** Standing and free to turn (not knocked down, KO'd or mid-attack). */
 export function canAct(c: ICharacter): boolean {
   return c.combatState === 'idle' || c.combatState === 'moving';
@@ -117,12 +142,13 @@ function faceEachOther(a: ICharacter | null, b: ICharacter | null): void {
  * Returns the undo.
  */
 export function gesture(c: ICharacter, clip: AnimClip): () => void {
-  if (clip === 'idle' || !canAct(c)) return noop;
+  if (clip === 'idle' || !canAct(c) || c.idleClip === 'sitGround') return noop;
   if (!c.rig.getClipDef(clip).loop) {
     c.playAnim(clip, { restart: true });
     return noop;
   }
   const prev = c.idleClip;
+  if (LOW.has(prev)) return noop;
   c.idleClip = clip;
   return () => {
     if (c.idleClip === clip) c.idleClip = prev;

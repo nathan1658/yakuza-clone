@@ -17,8 +17,9 @@ export class ObjectivePanel {
     this.text = el('div', 'yk-objective-text', this.root);
   }
 
-  update(): void {
-    const obj = this.ctx.narrative.getTrackedObjective();
+  /** `busy`: a job has the corner; the story waits its turn. */
+  update(busy: boolean): void {
+    const obj = busy ? null : this.ctx.narrative.getTrackedObjective();
     const key = obj ? `${obj.titleZh}\n${obj.objectiveZh}` : '';
     if (key === this.key) return;
     this.key = key;

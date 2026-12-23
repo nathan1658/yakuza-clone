@@ -3,6 +3,7 @@
  * module can reach it from an ICharacter without a lookup table.
  */
 import type { CombatState, ICharacter } from '../core/types';
+import type { BossProfile } from './boss/profiles';
 import type { MoveDef, MoveId } from './moves';
 
 export type AttackInput = 'light' | 'heavy';
@@ -41,7 +42,7 @@ export interface Fighter {
   hitSerial: number;
   /** Seconds since this fighter last reeled from a hit. */
   sinceHurt: number;
-  /** Flinches taken in a row (under BREAKOUT.gap apart): a thug breaks out at BREAKOUT.flinches. */
+  /** Flinches taken in a row (under BREAKOUT.gap apart, weighted by the move): a thug breaks out at BREAKOUT.flinches. */
   combo: number;
 
   /** Horizontal slide with linear decay (knockback, dodges). */
@@ -56,12 +57,29 @@ export interface Fighter {
   /** This dodge already paid out its perfect-dodge bonus. */
   perfectDodged: boolean;
 
+  /** Seconds left in which a guarded strike is parried (opens when the guard button goes down). */
+  parryLeft: number;
+  /** Seconds before another press may open a parry window: mashing guard doesn't work. */
+  parryRest: number;
+  /** Seconds left of the free, harder blow that follows a parry. */
+  counterLeft: number;
+  /** The attack in progress is that blow. */
+  countering: boolean;
+  /** Dodge pressed mid-swing: goes as soon as the strike has landed. */
+  dodgeQueued: boolean;
+  /** Fights at the player's side (山雞). */
+  isAlly: boolean;
+  /** Named enemies carry a health bar at the top of the screen. */
+  barred: boolean;
+
   /** The guard button is held (the player re-enters guard when able). */
   guardHeld: boolean;
   blockStun: number;
 
   /** Boss phase (1-based) — 0 for everyone else. */
   phase: number;
+  /** Whose fight this is, when it is a boss's (set with `phase`). */
+  boss: BossProfile | null;
   /** Every attack gets hyper armour (烏鴉 from phase 2). */
   armored: boolean;
   /** 烏鴉 is down on one knee, waiting for the finisher. */
@@ -107,9 +125,17 @@ export function fighterOf(c: ICharacter): Fighter {
     poiseAccum: 0,
     poiseTimer: 0,
     perfectDodged: false,
+    parryLeft: 0,
+    parryRest: 0,
+    counterLeft: 0,
+    countering: false,
+    dodgeQueued: false,
+    isAlly: false,
+    barred: false,
     guardHeld: false,
     blockStun: 0,
     phase: 0,
+    boss: null,
     armored: false,
     kneeling: false,
     weaponSwings: 0,

@@ -76,10 +76,11 @@ function alongWall(rng: Rng): Boat[] {
 
 function outer(rng: Rng): Boat[] {
   const junks: Boat[] = [
-    [-120, -262, 2.6],
-    [-55, -255, 3.3],
-    [15, -270, 2.9],
-    [88, -262, 3.5],
+    // Side on, or near it: from the promenade a sail seen edge-on is a pole.
+    [-120, -262, 2.1],
+    [-55, -255, 1.75],
+    [15, -270, 4.9],
+    [88, -262, 1.2],
   ].map(([x, z, yaw]) => ({ kind: 'junk', x, z, yaw, seed: Math.floor(rng() * 1e6), lamp: 0xfff0d0 }));
   const yachts: Boat[] = [
     [66, -205, Math.PI],

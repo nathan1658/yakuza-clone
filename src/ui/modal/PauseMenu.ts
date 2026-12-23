@@ -1,4 +1,4 @@
-import type { IInputManager, InputAction } from '../../core/types';
+import type { IInputManager, InputAction, PauseTabId } from '../../core/types';
 import type { Host } from '../Host';
 import type { Modal } from '../Modal';
 import type { ControlsOverlay } from '../screens/ControlsOverlay';
@@ -6,18 +6,22 @@ import { MenuList } from '../MenuList';
 import { el, play, setText, take, toggle } from '../dom';
 import { formatMoney, formatPlayTime } from '../logic/format';
 import { buildItems } from './pauseItems';
+import { buildMap } from './pauseMap';
 import { buildQuests } from './pauseQuests';
+import { buildSettings } from './pauseSettings';
+import { buildSkills } from './pauseSkills';
 import { buildSystem } from './pauseSystem';
 import type { PauseTabBuilder, PauseTabEnv } from './pauseTab';
 
-export type PauseTab = 'inventory' | 'quests' | 'system';
-
-const TABS: readonly { id: PauseTab; zh: string; en: string; build: PauseTabBuilder }[] = [
+const TABS: readonly { id: PauseTabId; zh: string; en: string; build: PauseTabBuilder }[] = [
   { id: 'inventory', zh: '物品', en: 'ITEMS', build: buildItems },
+  { id: 'skills', zh: '修煉', en: 'SKILLS', build: buildSkills },
   { id: 'quests', zh: '任務', en: 'QUESTS', build: buildQuests },
+  { id: 'map', zh: '地圖', en: 'MAP', build: buildMap },
+  { id: 'settings', zh: '設定', en: 'SETTINGS', build: buildSettings },
   { id: 'system', zh: '系統', en: 'SYSTEM', build: buildSystem },
 ];
-const CLOSE: readonly InputAction[] = ['cancel', 'pause', 'inventory'];
+const CLOSE: readonly InputAction[] = ['cancel', 'pause', 'inventory', 'map'];
 
 /** Yakuza-style pause menu: tabs across the top, rows on the left, detail on the right. */
 export class PauseMenu implements Modal {
@@ -27,6 +31,9 @@ export class PauseMenu implements Modal {
   private readonly money: HTMLElement;
   private readonly time: HTMLElement;
   private readonly env: PauseTabEnv;
+  /** Map marker the HUD points at besides the main objective. */
+  readonly pin: { id: string | null } = { id: null };
+  private readonly hint: HTMLElement;
   private tab = 0;
 
   constructor(private readonly host: Host, private readonly parent: HTMLElement, controls: ControlsOverlay) {
@@ -45,7 +52,7 @@ export class PauseMenu implements Modal {
     const list = el('div', 'yk-pause-list', body);
     const detail = el('div', 'yk-pause-detail', body);
     const foot = el('div', 'yk-pause-foot', panel);
-    el('span', 'yk-hint', foot, this.hintText());
+    this.hint = el('span', 'yk-hint', foot);
     el('span', 'yk-hint yk-pause-back', foot, `[${host.ctx.input.getLabel('cancel')}] 返回`)
       .addEventListener('click', () => this.close());
     this.env = {
@@ -54,6 +61,8 @@ export class PauseMenu implements Modal {
       detail,
       refresh: () => this.rebuild(this.menu.index),
       close: () => this.close(),
+      select: (i) => this.menu.select(i, true),
+      pin: this.pin,
       showControls: () => void controls.open(),
     };
   }
@@ -62,7 +71,7 @@ export class PauseMenu implements Modal {
     return this.root.isConnected;
   }
 
-  open(tab: PauseTab = 'system'): void {
+  open(tab: PauseTabId = 'system'): void {
     const index = Math.max(0, TABS.findIndex((t) => t.id === tab));
     if (this.isOpen) {
       this.showTab(index);
@@ -72,6 +81,7 @@ export class PauseMenu implements Modal {
     this.host.ctx.input.exitPointerLock();
     this.host.ctx.audio.playSfx('ui_open');
     this.parent.appendChild(this.root);
+    setText(this.hint, this.hintText());
     this.showTab(index);
     this.updateStats();
     this.host.modals.push(this);
@@ -96,9 +106,18 @@ export class PauseMenu implements Modal {
       this.close();
       return;
     }
-    if (this.menu.handleInput(input)) return;
-    const dir = take(input, 'menuLeft') ? -1 : take(input, 'menuRight') ? 1 : 0;
-    if (dir === 0 || this.menu.horizontal(dir)) return;
+    const turn = take(input, 'tabPrev') ? -1 : take(input, 'tabNext') ? 1 : 0;
+    if (turn === 0) {
+      if (this.menu.handleInput(input)) return;
+      const dir = take(input, 'menuLeft') ? -1 : take(input, 'menuRight') ? 1 : 0;
+      if (dir === 0 || this.menu.horizontal(dir)) return;
+      this.turnTab(dir);
+      return;
+    }
+    this.turnTab(turn);
+  }
+
+  private turnTab(dir: 1 | -1): void {
     this.host.ctx.audio.playSfx('ui_move');
     this.showTab((this.tab + dir + TABS.length) % TABS.length);
   }
@@ -117,6 +136,7 @@ export class PauseMenu implements Modal {
 
   private showTab(index: number): void {
     this.tab = index;
+    this.root.dataset.tab = TABS[index]!.id;
     this.tabEls.forEach((t, i) => toggle(t, 'is-active', i === index));
     this.rebuild(0);
   }
@@ -137,6 +157,6 @@ export class PauseMenu implements Modal {
 
   private hintText(): string {
     const l = (a: InputAction) => this.host.ctx.input.getLabel(a);
-    return `[${l('menuLeft')}/${l('menuRight')}] 分頁　[${l('menuUp')}/${l('menuDown')}] 揀　[${l('confirm')}] 確定`;
+    return `[${l('tabPrev')}/${l('tabNext')}] 分頁　[${l('menuUp')}/${l('menuDown')}] 揀　[${l('confirm')}] 確定`;
   }
 }

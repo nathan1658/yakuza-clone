@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { HEAT_ACTIONS, selectHeatAction, type HeatCue, type HeatQuery } from './heatTable';
 
 const q = (over: Partial<HeatQuery> = {}): HeatQuery => ({
-  heat: 50, finisher: false, isBoss: false, targetState: 'idle', grabbing: false, weapon: null, wallBehind: false, ...over,
+  heat: 50, finisher: false, isBoss: false, targetState: 'idle', grabbing: false, weapon: null, wallBehind: false,
+  style: 'brawler', styleMove: false, rushAt: 100, armedTarget: false, mateNear: false, ...over,
 });
 const pick = (over: Partial<HeatQuery>): string | undefined => selectHeatAction(q(over))?.id;
 
@@ -17,6 +18,26 @@ describe('selectHeatAction', () => {
     expect(pick({ weapon: 'wooden_stool' })).toBe('chair_crusher');
     expect(pick({ weapon: 'beer_bottle' })).toBe('bottle_baptism');
     expect(pick({ weapon: 'traffic_cone' })).toBe('cone_head');
+  });
+
+  it('each style adds its own once learnt, and only the owner of the bar can pay', () => {
+    expect(pick({ style: 'wingChun', heat: 60 })).toBeUndefined();
+    expect(pick({ style: 'wingChun', styleMove: true, heat: 49 })).toBeUndefined();
+    expect(pick({ style: 'wingChun', styleMove: true, heat: 50 })).toBe('one_inch');
+    expect(pick({ style: 'hungGar', styleMove: true, heat: 50 })).toBe('tiger_crane');
+  });
+
+  it('takes the blade off a knife man, and calls 山雞 in when he is near', () => {
+    expect(pick({ armedTarget: true, wallBehind: true })).toBe('blade_catch');
+    expect(pick({ armedTarget: true, targetState: 'downed' })).toBe('curb_stomp');
+    expect(pick({ mateNear: true, heat: 50 })).toBe('brothers');
+    expect(pick({ mateNear: true, heat: 40, wallBehind: true })).toBe('wall_slam');
+    expect(pick({ weapon: 'melon_knife' })).toBe('blade_back');
+  });
+
+  it('the rush comes cheaper with its skill', () => {
+    expect(pick({ rushAt: 66, heat: 65 })).toBeUndefined();
+    expect(pick({ rushAt: 66, heat: 66 })).toBe('rage_rush');
   });
 
   it('grabs throw, or slam into a wall', () => {

@@ -28,6 +28,12 @@ const LYING_H = 0.45;
 const LYING_BACK = 0.45;
 const FOOTSTEP_RANGE_SQ = 15 * 15;
 const LYING: ReadonlySet<CombatState> = new Set<CombatState>(['knockdown', 'downed', 'ko', 'airborne']);
+/** People notice someone this close, and listen to someone this close. */
+const NOTICE = 4.2;
+const EARSHOT = 7;
+const DUEL_SIGHT = 9;
+/** Seconds between second thoughts about whom to watch. */
+const WATCH_EVERY = 0.3;
 const LOOP: PlayAnimOptions = { loop: true };
 const KEEP: PlayAnimOptions = {};
 
@@ -44,9 +50,10 @@ export interface CharacterInit {
   idleClip: AnimClip;
 }
 
-/** Render interpolation factor shared by all characters (owned by EntityManager). */
+/** What all characters share each frame (owned by EntityManager): the render interpolation factor, and who has the floor. */
 export interface FrameClock {
   alpha: number;
+  voice: Character | null;
 }
 
 interface MoveTask {
@@ -75,6 +82,7 @@ export class Character implements ICharacter {
   stateTime = 0;
   facing: number;
   idleClip: AnimClip;
+  combatIdle: AnimClip = 'combatIdle';
   stance: 'normal' | 'combat' = 'normal';
   heldWeapon: IWeaponProp | null = null;
   brain: ICharacterBrain | null = null;
@@ -90,6 +98,9 @@ export class Character implements ICharacter {
   private readonly step = new Vector3();
   private readonly hurtbox = { base: new Vector3(), radius: HURT_R, height: 0 };
   private readonly sfx: PlaySfxOptions;
+  private watched: ICharacter | null = null;
+  private watchIn = Math.random() * WATCH_EVERY;
+  private readonly eyes = new Vector3();
 
   constructor(
     private readonly ctx: GameContext,
@@ -224,6 +235,7 @@ export class Character implements ICharacter {
     this.object3d.rotation.y = this.facing;
     this.stateTime += time.dt;
     if (this.combatState === 'idle' || this.combatState === 'moving') this.locomote();
+    this.watch(time.dt);
     this.rig.update(time.dt);
     this.footsteps();
   }
@@ -234,6 +246,42 @@ export class Character implements ICharacter {
     this.brain = null;
     this.rig.dispose();
     this.body.dispose();
+  }
+
+  /** Eyes and head follow what matters: an opponent, else whoever is talking, else someone close by. */
+  private watch(dt: number): void {
+    if (this.rig.speaking) this.clock.voice = this;
+    else if (this.clock.voice === this) this.clock.voice = null;
+    if ((this.watchIn -= dt) <= 0) {
+      this.watchIn = WATCH_EVERY;
+      this.watched = this.whomToWatch();
+    }
+    const w = this.watched;
+    if (!w || !this.isAlive() || LYING.has(this.combatState)) return this.rig.lookAt(null);
+    this.rig.lookAt(this.eyes.set(w.position.x, w.position.y + w.height * (LYING.has(w.combatState) ? 0.15 : 0.92), w.position.z));
+  }
+
+  private whomToWatch(): ICharacter | null {
+    const { entities } = this.ctx;
+    if (this.stance === 'combat') return this.closest(DUEL_SIGHT, (c) => c.faction !== this.faction && c.stance === 'combat');
+    const voice = this.clock.voice;
+    if (voice && voice !== this && voice.position.distanceTo(this.position) < EARSHOT) return voice;
+    const { player } = entities;
+    if (this.role !== 'player') return player.position.distanceTo(this.position) < NOTICE ? player : null;
+    // The hero looks people in the face when he stops, not while he walks past them.
+    return this.combatState === 'idle' ? this.closest(NOTICE * 0.75, (c) => c.object3d.visible) : null;
+  }
+
+  private closest(range: number, ok: (c: ICharacter) => boolean): ICharacter | null {
+    let best: ICharacter | null = null;
+    let near = Infinity;
+    for (const c of this.ctx.entities.queryRadius(this.position, range, { alive: true })) {
+      const d = c.position.distanceToSquared(this.position);
+      if (c === this || d >= near || !ok(c)) continue;
+      near = d;
+      best = c;
+    }
+    return best;
   }
 
   private stepTask(t: MoveTask, dt: number): void {
@@ -266,7 +314,7 @@ export class Character implements ICharacter {
     }
     const a = this.rig.animator;
     if (!a.looping && !a.finished) return;
-    const clip = locomotionClip(this.stance, this.idleClip, d.x, d.z, this.facing);
+    const clip = locomotionClip(this.stance, this.idleClip, d.x, d.z, this.facing, this.combatIdle);
     a.play(CLIP_LIBRARY[clip], clip === this.idleClip ? LOOP : KEEP);
     a.rate = locomotionRate(clip, speed);
   }

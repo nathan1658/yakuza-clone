@@ -4,7 +4,8 @@
  * into fights. Implements the CombatHub the pieces use to reach each other.
  */
 import type {
-  CombatAction, EncounterId, EncounterResult, GameContext, GameSystem, GameTime, ICharacter, ICombatSystem, IWeaponProp,
+  CombatAction, EncounterId, EncounterResult, FightingStyleId, FightingStyleView, GameContext, GameSystem, GameTime,
+  ICharacter, ICombatSystem, IProgression, IWeaponProp,
 } from '../core/types';
 import type { CombatHub } from './hub';
 import { canAct, fighterOf } from './Fighter';
@@ -19,13 +20,19 @@ import { LockOn } from './LockOn';
 import { Motor } from './Motor';
 import { RandomEncounters } from './RandomEncounters';
 import { RenderFx } from './RenderFx';
-import { AttackTokens } from './rules';
+import { AttackTokens, mercyFor } from './rules';
 import { HEAT, MAX_ATTACK_TOKENS } from './tables';
 import { TimeFx } from './TimeFx';
 import { ImpactVfx } from './vfx/ImpactVfx';
 import { WeaponManager } from './weapons/WeaponManager';
 import { MOVES } from './moves';
 import type { Fighter } from './Fighter';
+import { FightLog } from './FightLog';
+import { Progression } from './Progression';
+import { wireRumble } from './Rumble';
+import { StyleBook } from './StyleBook';
+import { STYLES } from './styles';
+import { DIFFICULTY, type DifficultyDef } from './tables';
 
 /** Actions that only make sense inside a fight. */
 const FIGHT_ONLY: ReadonlySet<CombatAction> = new Set<CombatAction>([
@@ -49,16 +56,26 @@ export class CombatSystem implements ICombatSystem, GameSystem, CombatHub {
   weapons!: WeaponManager;
   boss!: BossPhases;
   heatActions!: HeatActions;
+  log!: FightLog;
+  skills!: Progression;
+  styles!: StyleBook;
   private bossTables!: DaiPaiDongTables;
   private random!: RandomEncounters;
 
+  private auraTimer = 0;
   private deathPending = false;
   private deathSent = false;
+  /** Times each fight has been lost since it was last won: it eases off a little each time. */
+  private readonly losses = new Map<EncounterId, number>();
   private readonly unsubs: (() => void)[] = [];
 
   constructor(readonly ctx: GameContext) {}
 
   init(): void {
+    this.skills = new Progression(this.ctx);
+    this.ctx.save.register(this.skills);
+    this.styles = new StyleBook(this);
+    this.log = new FightLog(this);
     this.motor = new Motor(this);
     this.hits = new HitResolver(this);
     this.timeFx = new TimeFx(this.ctx);
@@ -82,7 +99,17 @@ export class CombatSystem implements ICombatSystem, GameSystem, CombatHub {
         else if (from === 'gameOver') this.resetPlayer();
       }),
       ev.on('game:loaded', () => this.restart()),
-      ev.on('game:newGame', () => this.restart()),
+      ev.on('game:newGame', () => {
+        this.restart();
+        this.losses.clear();
+      }),
+      ev.on('combat:end', ({ encounterId, victory }) => {
+        if (victory) this.losses.delete(encounterId);
+        else this.losses.set(encounterId, (this.losses.get(encounterId) ?? 0) + 1);
+      }),
+      ev.on('exp:changed', () => this.tuneHeat()),
+      ev.on('combat:ko', ({ characterId, byId }) => this.payout(characterId, byId)),
+      ...wireRumble(this.ctx),
     );
   }
 
@@ -96,6 +123,9 @@ export class CombatSystem implements ICombatSystem, GameSystem, CombatHub {
     this.bossTables.update(dt);
     this.gauge.update(dt, this.director.fighting);
     this.director.update(dt, time.realDt);
+    this.log.update(dt, this.director.fighting);
+    this.styles.update(time.realDt);
+    this.aura(time.realDt);
     this.random.update(dt);
     this.heatActions.update(dt);
     this.lock.update();
@@ -119,8 +149,49 @@ export class CombatSystem implements ICombatSystem, GameSystem, CombatHub {
     this.deathPending = true;
   }
 
+  get difficulty(): DifficultyDef {
+    return DIFFICULTY[this.ctx.settings.get('difficulty')];
+  }
+
+  get mercy(): number {
+    const id = this.director.encounterId;
+    return mercyFor(id ? this.losses.get(id) ?? 0 : 0, this.ctx.settings.get('difficulty'));
+  }
+
   // -------------------------------------------------------------------------
   // ICombatSystem
+
+  get style(): FightingStyleId {
+    return this.styles.current;
+  }
+
+  getStyles(): readonly FightingStyleView[] {
+    return this.styles.views();
+  }
+
+  setStyle(id: FightingStyleId): boolean {
+    return this.styles.set(id);
+  }
+
+  cycleStyle(): boolean {
+    return this.styles.cycle();
+  }
+
+  get combo(): number {
+    return this.log.combo.count;
+  }
+
+  get progress(): IProgression {
+    return this.skills;
+  }
+
+  setAlly(c: ICharacter | null): void {
+    this.director.setMate(c);
+  }
+
+  get ally(): ICharacter | null {
+    return this.director.mate;
+  }
 
   get inCombat(): boolean {
     return this.director.encounterId !== null;
@@ -213,6 +284,27 @@ export class CombatSystem implements ICombatSystem, GameSystem, CombatHub {
 
   // -------------------------------------------------------------------------
 
+  private tuneHeat(): void {
+    this.gauge.tune(this.skills.has('spirit1') ? 1.25 : 1, this.skills.has('spirit2'));
+  }
+
+  /** A man the player puts down drops some of what he was carrying. */
+  private payout(characterId: string, byId: string): void {
+    const p = this.ctx.entities.player;
+    if (byId !== p.id || characterId === p.id) return;
+    const c = this.ctx.entities.getCharacter(characterId);
+    if (c) this.vfx.cash(c.position, c.role === 'boss' ? 24 : 7);
+  }
+
+  /** Embers off the player's back once a heat action is ready: more of them the fuller the gauge. */
+  private aura(realDt: number): void {
+    if (!this.director.fighting || this.gauge.value < HEAT.ready) return;
+    this.auraTimer -= realDt * (0.6 + this.gauge.value / 60);
+    if (this.auraTimer > 0) return;
+    this.auraTimer = 0.09;
+    this.vfx.ember(this.ctx.entities.player.position, STYLES[this.styles.current].color);
+  }
+
   private throwWeapon(f: Fighter): boolean {
     if (!f.c.heldWeapon || !canAct(f.c)) return false;
     f.chain = 0;
@@ -237,6 +329,7 @@ export class CombatSystem implements ICombatSystem, GameSystem, CombatHub {
     this.heatActions.abort();
     this.random.cancel();
     const id = this.director.abort();
+    this.log.begin();
     this.lock.clear();
     this.grabs.clear();
     this.tokens.clear();
@@ -250,6 +343,9 @@ export class CombatSystem implements ICombatSystem, GameSystem, CombatHub {
     this.abort();
     this.weapons.reset();
     this.gauge.reset();
+    this.director.setMate(null);
+    this.styles.reset();
+    this.tuneHeat();
     this.deathSent = false;
     this.deathPending = false;
   }

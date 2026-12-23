@@ -1,4 +1,5 @@
-import type { IInputManager, InputAction } from './types';
+import type { IInputManager, ISettings, InputAction } from './types';
+import { PadReader, padLabel } from './Gamepad';
 import { InputState } from './InputState';
 
 /**
@@ -33,7 +34,42 @@ export const BINDINGS: Readonly<Record<InputAction, readonly string[]>> = {
   choice2: ['Digit2'],
   choice3: ['Digit3'],
   choice4: ['Digit4'],
+  style1: ['Digit1'],
+  style2: ['Digit2'],
+  style3: ['Digit3'],
+  styleNext: ['KeyC'],
+  map: ['KeyM'],
+  tabPrev: ['KeyQ'],
+  tabNext: ['Tab'],
   debug: ['F3'],
+};
+
+/** Gamepad buttons (standard mapping), laid out the way Yakuza players expect. */
+export const PAD_BINDINGS: Readonly<Partial<Record<InputAction, readonly string[]>>> = {
+  dodge: ['Pad0'],
+  interact: ['Pad0'],
+  confirm: ['Pad0'],
+  grab: ['Pad1'],
+  cancel: ['Pad1'],
+  lightAttack: ['Pad2'],
+  heavyAttack: ['Pad3'],
+  guard: ['Pad4'],
+  lockOn: ['Pad5'],
+  sprint: ['Pad6', 'Pad10'],
+  heatAction: ['Pad7'],
+  map: ['Pad8'],
+  pause: ['Pad9'],
+  cycleTarget: ['Pad11'],
+  style2: ['Pad12'],
+  styleNext: ['Pad13'],
+  style1: ['Pad14'],
+  style3: ['Pad15'],
+  menuUp: ['Pad12', 'PadUp'],
+  menuDown: ['Pad13', 'PadDown'],
+  menuLeft: ['Pad14', 'PadLeft'],
+  menuRight: ['Pad15', 'PadRight'],
+  tabPrev: ['Pad4'],
+  tabNext: ['Pad5'],
 };
 
 const SOURCE_LABELS: Readonly<Record<string, string>> = {
@@ -63,6 +99,7 @@ const TOUCH_LABELS: Readonly<Partial<Record<InputAction, string>>> = {
   heatAction: '極',
   lockOn: '鎖',
   pause: '☰',
+  styleNext: '式',
   confirm: '撳',
   cancel: '✕',
 };
@@ -74,7 +111,7 @@ function touchSource(action: InputAction): string {
 
 function withTouchSources(bindings: typeof BINDINGS): Record<InputAction, readonly string[]> {
   const out = {} as Record<InputAction, readonly string[]>;
-  for (const action of Object.keys(bindings) as InputAction[]) out[action] = [...bindings[action], touchSource(action)];
+  for (const action of Object.keys(bindings) as InputAction[]) out[action] = [...bindings[action], touchSource(action), ...(PAD_BINDINGS[action] ?? [])];
   return out;
 }
 
@@ -104,7 +141,10 @@ export class InputManager implements IInputManager {
   private lastEscapeMs = -Infinity;
   private lastLockLossPauseMs = -Infinity;
 
-  constructor(private readonly container: HTMLElement) {
+  private readonly padReader = new PadReader(this.state);
+  private padMode = false;
+
+  constructor(private readonly container: HTMLElement, private readonly settings: ISettings) {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onBlur);
@@ -118,11 +158,15 @@ export class InputManager implements IInputManager {
   }
 
   get pointerLocked(): boolean {
-    return this.touchMode || this.mouseLocked;
+    return this.touchMode || this.padMode || this.mouseLocked;
   }
 
   get touch(): boolean {
     return this.touchMode;
+  }
+
+  get pad(): boolean {
+    return this.padMode;
   }
 
   private get mouseLocked(): boolean {
@@ -156,6 +200,8 @@ export class InputManager implements IInputManager {
   getMoveVector(): { x: number; y: number } {
     if (!document.hasFocus()) return this.zeroed();
     if (this.stick.x !== 0 || this.stick.y !== 0) return this.stick;
+    const pad = this.padReader.move;
+    if (pad.x !== 0 || pad.y !== 0) return pad;
     const s = this.state;
     const x = axis(s.isDown('moveRight'), s.isDown('moveLeft'));
     const y = axis(s.isDown('moveForward'), s.isDown('moveBack'));
@@ -171,7 +217,8 @@ export class InputManager implements IInputManager {
   }
 
   getLabel(action: InputAction): string {
-    return (this.touchMode && TOUCH_LABELS[action]) || sourceLabel(BINDINGS[action][0]);
+    const pad = this.padMode ? PAD_BINDINGS[action]?.[0] : undefined;
+    return (pad && padLabel(pad, this.padReader.family)) || (this.touchMode && TOUCH_LABELS[action]) || sourceLabel(BINDINGS[action][0]);
   }
 
   setTouchButton(action: InputAction, down: boolean): void {
@@ -205,7 +252,21 @@ export class InputManager implements IInputManager {
     document.exitPointerLock();
   }
 
+  rumble(strong: number, weak: number, ms: number): void {
+    if (!this.settings.get('vibration')) return;
+    if (this.padMode) this.padReader.rumble(strong, weak, ms);
+    // Phones only know on and off: save it for the blows that matter.
+    else if (this.touchMode && strong >= 0.5) navigator.vibrate?.(Math.min(60, ms * 0.4));
+  }
+
   beginFrame(realDt: number): void {
+    const pads = navigator.getGamepads?.() ?? [];
+    if (document.hasFocus() && this.padReader.poll(realDt, pads)) {
+      this.padMode = true;
+      this.touchMode = false;
+    }
+    this.look.x += this.padReader.look.x;
+    this.look.y += this.padReader.look.y;
     this.state.beginFrame(realDt);
   }
 
@@ -225,6 +286,7 @@ export class InputManager implements IInputManager {
     if (e.metaKey || e.ctrlKey || !this.state.isBound(e.code)) return;
     e.preventDefault();
     if (e.repeat) return;
+    this.padMode = false;
     if (e.code === 'Escape' && !this.acceptEscape(performance.now())) return;
     this.state.press(e.code);
   };
@@ -236,6 +298,7 @@ export class InputManager implements IInputManager {
   /** Last pointer wins: a finger switches to the on-screen controls, a mouse click back. */
   private readonly onPointerDown = (e: PointerEvent): void => {
     this.touchMode = e.pointerType !== 'mouse';
+    this.padMode = false;
   };
 
   private readonly onMouseDown = (e: MouseEvent): void => {
@@ -263,6 +326,7 @@ export class InputManager implements IInputManager {
   };
 
   private readonly onBlur = (): void => {
+    this.padReader.releaseAll();
     this.state.releaseAll();
     this.setTouchStick(0, 0);
   };

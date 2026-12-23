@@ -34,6 +34,7 @@ export const CH1_CHICKEN: DialogueGraph = {
         L('chicken', '南哥！你終於返嚟喇！', 'Nam-gor! You\'re finally back!', 'cheer'),
         L('hoNam', '咩事咁急？', 'What\'s so urgent?'),
         L('chicken', '東星嗰班友呀！呢兩個禮拜日日過嚟波斯富街收陀地，話呢度以後歸佢哋管。', 'Tung Sing\'s crew. Two weeks now they\'ve been shaking down Percy Street, saying it\'s theirs now.', 'talkAngry'),
+        L('fai', '南哥，歡迎返嚟。佢哋幾點嚟、幾多人，我都收到風。', 'Welcome back, Nam-gor. What time they come, how many of them: I hear about all of it.', 'nod'),
         L('chicken', '頭先仲搶埋魚蛋嬸成日嘅生意錢，拖咗入後巷度數緊！', 'Just now they grabbed Auntie\'s whole day\'s takings and dragged it into the back alley!', 'point'),
       ],
       choices: [

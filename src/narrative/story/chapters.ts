@@ -1,8 +1,8 @@
 /** Chapter metadata, per-chapter environment, and the debug chapter-skip plan. */
-import type { ItemId, LocationId, WeatherKind } from '../../core/types';
+import type { FightingStyleId, ItemId, LocationId, WeatherKind } from '../../core/types';
 import type { FlagValue } from '../dialogue/types';
 import type { QuestId } from '../scripts/quests';
-import { BEATS, beatIndex, type BeatId, type ChapterNo } from './beats';
+import { BEATS, PLAYABLE_CHAPTERS, beatIndex, type BeatId, type ChapterNo, type PlayableChapter } from './beats';
 
 export interface ChapterMeta {
   /** '第一章' */
@@ -38,14 +38,23 @@ export const CHAPTERS: Record<ChapterNo, ChapterMeta> = {
   },
   3: {
     numberZh: '第三章',
+    titleZh: '內鬼',
+    titleEn: 'The Mole',
+    saveLabel: '第三章 內鬼',
+    weather: 'rain',
+    pedestrianDensity: 0.7,
+    skipStart: 'typhoon_entry',
+  },
+  4: {
+    numberZh: '第四章',
     titleZh: '崇光對決',
     titleEn: 'Showdown at Sogo',
-    saveLabel: '第三章 崇光對決',
+    saveLabel: '第四章 崇光對決',
     weather: 'rain',
     pedestrianDensity: 0.3,
     skipStart: 'hennessy_center',
   },
-  4: {
+  5: {
     numberZh: '',
     titleZh: '自由探索',
     titleEn: 'Free Roam',
@@ -58,28 +67,33 @@ export const CHAPTERS: Record<ChapterNo, ChapterMeta> = {
 
 /** HK$ handed out per skipped chapter, roughly what its fights would have paid. */
 export const SKIP_MONEY_PER_CHAPTER = 1500;
+/** Experience per skipped chapter, for the same reason. */
+export const SKIP_EXP_PER_CHAPTER = 450;
 
 /** Items the story itself hands over in each chapter (kept in sync by tests). */
-export const STORY_ITEMS: Record<1 | 2 | 3, Array<[ItemId, number]>> = {
+export const STORY_ITEMS: Record<PlayableChapter, Array<[ItemId, number]>> = {
   1: [['curry_fishball', 2]],
   2: [['first_aid_plaster', 2]],
-  3: [],
+  3: [['tiger_balm', 1]],
+  4: [],
 };
 
 export interface SkipPlan {
-  chapter: 1 | 2 | 3;
+  chapter: PlayableChapter;
   beat: BeatId;
   flags: Record<string, FlagValue>;
   completed: QuestId[];
   unlocked: QuestId[];
   items: Array<[ItemId, number]>;
   money: number;
+  exp: number;
+  styles: FightingStyleId[];
   start: LocationId;
 }
 
 /** Everything the beats before chapter `n` would have done, as data. */
 export function chapterSkipPlan(n: number): SkipPlan {
-  const chapter = (n >= 1 && n <= 3 ? Math.floor(n) : 1) as 1 | 2 | 3;
+  const chapter = PLAYABLE_CHAPTERS.find((c) => c === Math.floor(n)) ?? 1;
   const first = BEATS.find((b) => b.chapter === chapter);
   if (!first) throw new Error(`[narrative] chapter ${chapter} has no beats`);
   const done = BEATS.slice(0, beatIndex(first.id));
@@ -91,13 +105,16 @@ export function chapterSkipPlan(n: number): SkipPlan {
     unlocked: [],
     items: [],
     money: (chapter - 1) * SKIP_MONEY_PER_CHAPTER,
+    exp: (chapter - 1) * SKIP_EXP_PER_CHAPTER,
+    styles: [],
     start: CHAPTERS[chapter].skipStart,
   };
   for (const b of done) {
     Object.assign(plan.flags, b.sets);
     plan.unlocked.push(...(b.unlocks ?? []));
+    if (b.style) plan.styles.push(b.style);
     if (b.quest && b.quest.id !== first.quest?.id && !plan.completed.includes(b.quest.id)) plan.completed.push(b.quest.id);
   }
-  for (let c = 1; c < chapter; c++) plan.items.push(...STORY_ITEMS[c as 1 | 2]);
+  for (const c of PLAYABLE_CHAPTERS) if (c < chapter) plan.items.push(...STORY_ITEMS[c]);
   return plan;
 }

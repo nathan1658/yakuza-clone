@@ -20,11 +20,15 @@ const SHEET: Record<ItemId, [number, number | undefined, number | undefined]> = 
   tiger_balm: [25, 80, undefined],
   pager_lost: [0, undefined, undefined],
   debt_iou: [0, undefined, undefined],
+  cat_treat: [0, undefined, undefined],
+  old_camera: [0, undefined, undefined],
 };
 
+const KEYS: ReadonlySet<ItemId> = new Set(['pager_lost', 'debt_iou', 'cat_treat', 'old_camera']);
+
 describe('item data', () => {
-  it('has exactly the 15 contract items, keyed by their own id', () => {
-    expect(ITEM_IDS).toHaveLength(15);
+  it('has exactly the 17 contract items, keyed by their own id', () => {
+    expect(ITEM_IDS).toHaveLength(17);
     expect(new Set(ITEM_IDS)).toEqual(new Set(Object.keys(SHEET)));
     for (const id of ITEM_IDS) expect(ITEMS[id].id).toBe(id);
   });
@@ -40,7 +44,7 @@ describe('item data', () => {
   it('key items are free and do nothing; consumables heal', () => {
     for (const def of Object.values(ITEMS)) {
       const isKey = def.kind === 'key';
-      expect(isKey).toBe(def.id === 'pager_lost' || def.id === 'debt_iou');
+      expect(isKey).toBe(KEYS.has(def.id));
       if (isKey) expect(def.heal ?? def.heat).toBeUndefined();
       else expect(def.heal).toBeGreaterThan(0);
     }

@@ -22,13 +22,14 @@ const XF_STING = 0.25;
  */
 export class MusicDirector {
   private isBoss = false;
+  private duel = false;
   private victory = false;
 
   constructor(private readonly out: DirectorOut) {}
 
   onState(to: GameModeId): void {
     this.out.modeDuck(modeDuck(to));
-    const id = decideMusic(to, this.out.zone(), this.isBoss);
+    const id = decideMusic(to, this.out.zone(), this.isBoss, this.duel);
     if (id === null || (this.victory && to === 'freeRoam')) return;
     this.victory = false;
     if (to === 'gameOver') this.out.gameOverSting();
@@ -39,8 +40,9 @@ export class MusicDirector {
     if (this.out.mode() === 'freeRoam' && !this.victory) this.refresh(2.5);
   }
 
-  onCombatStart(isBoss: boolean): void {
+  onCombatStart(isBoss: boolean, duel = false): void {
     this.isBoss = isBoss;
+    this.duel = duel;
     this.out.setLevel(1);
     if (this.out.mode() === 'combat') this.refresh(XF_COMBAT);
   }
@@ -69,7 +71,7 @@ export class MusicDirector {
   }
 
   private refresh(crossfade: number): void {
-    const id = decideMusic(this.out.mode(), this.out.zone(), this.isBoss);
+    const id = decideMusic(this.out.mode(), this.out.zone(), this.isBoss, this.duel);
     if (id !== null) this.out.play(id, crossfade);
   }
 }

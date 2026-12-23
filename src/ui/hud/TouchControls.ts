@@ -20,6 +20,7 @@ const BUTTONS: readonly Button[] = [
   { action: 'heatAction', x: 238, y: 118, size: 56, combat: true },
   { action: 'grab', x: 250, y: 44, size: 50, combat: true },
   { action: 'lockOn', x: 150, y: 206, size: 48, combat: true },
+  { action: 'styleNext', x: 226, y: 190, size: 48, combat: true },
   { action: 'interact', x: 64, y: 244, size: 56, combat: false },
 ];
 

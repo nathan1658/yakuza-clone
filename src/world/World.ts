@@ -15,6 +15,7 @@ import type {
   ZoneId,
 } from '../core/types';
 import { buildBuildings } from './build/buildings';
+import { buildDressing } from './build/dressing';
 import { buildFurniture } from './build/furniture';
 import { buildGround } from './build/ground';
 import { buildHarbour } from './build/harbour';
@@ -26,7 +27,7 @@ import { createSkyline } from './build/skyline';
 import { buildOverhead } from './build/tram';
 import { COLLIDERS } from './data/colliders';
 import { HARBOUR_SIGNS } from './data/harbour';
-import { BOUNDS } from './data/layout';
+import { BOUNDS, SOGO } from './data/layout';
 import { HOTSPOTS, LOCATIONS } from './data/locations';
 import { MINIMAP } from './data/minimap';
 import { PEDESTRIAN_PATHS } from './data/paths';
@@ -46,13 +47,14 @@ import { createVideoScreen, SCREEN_LIGHT } from './fx/videoScreen';
 import type { VideoScreen } from './fx/videoScreen';
 import { WeatherState } from './fx/weather';
 import { Batcher } from './rendering/Batcher';
-import { LightRig } from './rendering/LightRig';
+import { LightRig, type LightSource } from './rendering/LightRig';
 import { BATCH_STYLES, createMaterials } from './rendering/materials';
 import { PostProcessing } from './rendering/PostProcessing';
 import { Reflection } from './rendering/Reflection';
 import { createEnvironment } from './rendering/environment';
 import { createSignAtlas, loadSignFonts } from './rendering/signAtlas';
 import { createUniforms } from './rendering/uniforms';
+import { TrafficLine } from './TrafficLine';
 import { TramLine } from './TramLine';
 
 const FOG_COLOR = 0x1b1830;
@@ -61,6 +63,9 @@ const FOCUS_AHEAD = 9;
 
 /** A macrotask break so the loading screen can paint between build stages. */
 const yieldFrame = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** What spills out of Sogo's doors and windows on to the plaza: the arena's key light. */
+const CANOPY_LIGHTS: readonly LightSource[] = [70, 85, 100].map((x) => ({ x, y: 4.6, z: SOGO.centre.z0 - 7, color: 0xffeed4, intensity: 110 }));
 
 /**
  * Causeway Bay, 1990s: streets, buildings, furniture, lights, weather and
@@ -95,6 +100,7 @@ export class World implements IWorld, GameSystem {
   private lights: LightRig | null = null;
   private env: Texture | null = null;
   private trams: TramLine | null = null;
+  private traffic: TrafficLine | null = null;
   private screen: VideoScreen | null = null;
   private pager: Pager | null = null;
 
@@ -124,6 +130,7 @@ export class World implements IWorld, GameSystem {
     await this.stage(0.2, '起樓');
     buildBuildings(batch);
     buildOverhead(batch);
+    buildDressing(batch);
     const sources = buildHarbour(batch);
     this.root.add(createSkyline(this.uniforms));
     this.addColliders();
@@ -139,7 +146,7 @@ export class World implements IWorld, GameSystem {
     sources.push(...signs.lights);
     this.screen = createVideoScreen(batch);
     this.root.add(this.screen.mesh);
-    sources.push(SCREEN_LIGHT);
+    sources.push(SCREEN_LIGHT, ...CANOPY_LIGHTS);
 
     await this.stage(0.65, '開霓虹');
     this.lights = new LightRig(sources, this.uniforms);
@@ -149,10 +156,12 @@ export class World implements IWorld, GameSystem {
     await this.stage(0.85, '落雨');
     this.root.add(createSky(this.uniforms), createRain(this.uniforms), createSplashes(this.uniforms));
     scene.fog = this.fog;
-    const materials = createMaterials(this.uniforms);
+    const materials = createMaterials(this.uniforms, this.env);
     batch.flush(this.root, materials);
     this.trams = new TramLine(this.ctx);
     this.trams.build(this.root, { body: materials.flat, glow: materials.glow, signs: signs.mesh.material }, atlas);
+    this.traffic = new TrafficLine(this.ctx);
+    this.traffic.build(this.root, materials);
     this.pager = createPager();
     this.root.add(this.pager.root);
     this.ctx.engine.setRenderPipeline(new PostProcessing(this.ctx.engine, new Reflection(this.uniforms)));
@@ -176,7 +185,10 @@ export class World implements IWorld, GameSystem {
     if (change) this.ctx.events.emit('zone:changed', change);
     this.triggers.update(p.x, p.y, p.y + player.height, p.z);
 
-    this.trams?.update(time);
+    if (this.trams) {
+      this.trams.update(time);
+      this.traffic?.update(time, this.trams.people, this.trams.ring);
+    }
     this.screen?.update(time.realElapsed, w.rain);
     this.showPager(time.realElapsed);
 
@@ -189,6 +201,8 @@ export class World implements IWorld, GameSystem {
     this.focus.copy(camera.position).addScaledVector(this.forward, FOCUS_AHEAD);
     this.focus.y = 0;
     this.lights?.update(this.focus, time.realDt);
+    const mode = this.ctx.state.mode;
+    this.lights?.followCamera(camera, mode === 'cutscene' || mode === 'dialogue' || mode === 'title', time.realDt);
   }
 
   getLocation(id: LocationId): WorldLocation {
@@ -228,6 +242,10 @@ export class World implements IWorld, GameSystem {
 
   isWalkable(position: Vector3): boolean {
     return isWalkableXZ(position.x, position.z);
+  }
+
+  getTrams(): readonly Vector3[] {
+    return this.trams?.places ?? [];
   }
 
   addTrigger(def: TriggerDef): void {

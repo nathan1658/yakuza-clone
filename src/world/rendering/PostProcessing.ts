@@ -11,7 +11,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import type { GameTime, IEngine, IRenderPipeline, RenderEffect } from '../../core/types';
+import type { GameTime, IEngine, IRenderPipeline, Quality, RenderEffect } from '../../core/types';
 import type { Reflection } from './Reflection';
 
 const IMPULSE_SEC = 0.35;
@@ -80,7 +80,7 @@ void main() {
   float beat = pow(0.5 + 0.5 * sin(uTime * (5.0 + 3.0 * uLow)), 3.0);
   c = mix(c, vec3(0.45, 0.0, 0.0), edge * uLow * (0.35 + 0.45 * beat));
   c = mix(c, vec3(0.6, 0.01, 0.01), edge * uDamage * 0.85);
-  c += vec3(uFlash * 2.5);
+  c += vec3(uFlash * 0.9);
 
   c *= 1.0 - 0.4 * smoothstep(0.06, 0.55, r2);
   float g = fract(sin(dot(gl_FragCoord.xy + fract(uTime * 7.3) * 431.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
@@ -96,6 +96,8 @@ export class PostProcessing implements IRenderPipeline {
   private readonly grade: ShaderPass;
   private readonly target = { heat: 0, lowHealth: 0, bulletTime: 0 };
   private readonly level = { heat: 0, lowHealth: 0, bulletTime: 0 };
+  private quality: Quality = 'high';
+  private skip = false;
   private readonly peak = { damage: 0, flash: 0 };
   private readonly age = { damage: IMPULSE_SEC, flash: IMPULSE_SEC };
 
@@ -132,6 +134,7 @@ export class PostProcessing implements IRenderPipeline {
     this.composer.render(time.realDt);
     // Mirror for the next frame: its map and matrix travel together, so the lookup stays exact,
     // and the main render has already built this frame's shadow map for it to sample.
+    if (this.quality === 'low' && (this.skip = !this.skip)) return;
     const { renderer, scene, camera } = this.engine;
     this.reflection.render(renderer, scene, camera);
   }
@@ -140,6 +143,14 @@ export class PostProcessing implements IRenderPipeline {
     this.composer.setPixelRatio(pixelRatio);
     this.composer.setSize(width, height);
     this.reflection.setSize(width * pixelRatio, height * pixelRatio);
+  }
+
+  setQuality(quality: Quality): void {
+    this.quality = quality;
+    this.bloom.enabled = quality !== 'low';
+    this.composer.renderTarget2.samples = quality === 'high' ? MSAA : 0;
+    // A new sample count only takes effect on a fresh target.
+    this.composer.renderTarget2.dispose();
   }
 
   setEffect(name: RenderEffect, intensity: number): void {

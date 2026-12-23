@@ -8,6 +8,7 @@ import type { ICharacter } from '../core/types';
 import type { CombatHub } from './hub';
 import { canAct, fighterOf, setState, slide, type AttackInput, type Fighter } from './Fighter';
 import { STANDING } from './hitTest';
+import { isHeavy } from './roster';
 import { MOVES, selectPlayerMove, type MoveDef } from './moves';
 
 const GRAB_REACH = 1.0;
@@ -91,7 +92,7 @@ export class Grabs {
     if (s.action) return false;
     const id = selectPlayerMove(input, {
       grabbing: true, grabPunches: s.punches, weapon: false, weaponSwings: 0,
-      targetDowned: false, sprinting: false, chain: 0,
+      targetDowned: false, sprinting: false, chain: 0, style: 'brawler', longString: false,
     });
     this.act(s, MOVES[id]);
     return true;
@@ -123,7 +124,7 @@ export class Grabs {
   private grabbable(p: ICharacter): ICharacter | null {
     for (const e of this.hub.director.activeEnemies) {
       if (!e.isAlive() || !STANDING.has(e.combatState) || e.combatState === 'grabbed') continue;
-      if (e.role === 'boss' && e.combatState !== 'staggered') continue;
+      if ((e.role === 'boss' || isHeavy(e)) && e.combatState !== 'staggered') continue;
       const d = Math.hypot(e.position.x - p.position.x, e.position.z - p.position.z);
       const angle = Math.abs(wrapAngle(yawTo(p.position, e.position) - p.facing));
       if (d - p.radius - e.radius <= GRAB_REACH && angle <= GRAB_HALF_ARC) return e;

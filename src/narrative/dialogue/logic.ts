@@ -1,5 +1,5 @@
 /** Pure dialogue logic: conditions, effects, and terse builders for script data. */
-import type { AnimClip, ItemId } from '../../core/types';
+import type { AnimClip, FightingStyleId, ItemId } from '../../core/types';
 import type { QuestId } from '../scripts/quests';
 import type { SpeakerKey } from '../scripts/speakers';
 import type { Condition, DialogueEnv, Effect, FlagValue, Line } from './types';
@@ -30,6 +30,7 @@ export function applyEffect(e: Effect, env: DialogueEnv): void {
     case 'startQuest': return env.startQuest(e.quest);
     case 'advanceQuest': return env.advanceQuest(e.quest, e.stage);
     case 'completeQuest': return env.completeQuest(e.quest);
+    case 'learnStyle': return env.learnStyle(e.style);
   }
 }
 
@@ -56,6 +57,7 @@ export const takeMoney = (amount: number): Effect => ({ type: 'takeMoney', amoun
 export const startQuest = (quest: QuestId): Effect => ({ type: 'startQuest', quest });
 export const advanceQuest = (quest: QuestId, stage: string): Effect => ({ type: 'advanceQuest', quest, stage });
 export const completeQuest = (quest: QuestId): Effect => ({ type: 'completeQuest', quest });
+export const learnStyle = (style: FightingStyleId): Effect => ({ type: 'learnStyle', style });
 
 export const hasMoney = (atLeast: number): Condition => ({ type: 'money', atLeast });
 export const hasFlag = (key: string, value?: FlagValue): Condition =>

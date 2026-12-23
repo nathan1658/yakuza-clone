@@ -15,13 +15,13 @@ const RATE_MAX = 1.6;
  * `facing` the yaw; combat stance picks the strafe clip by the dominant
  * local axis (right of yaw θ is (−cos θ, 0, sin θ)).
  */
-export function locomotionClip(stance: 'normal' | 'combat', idle: AnimClip, vx: number, vz: number, facing: number): AnimClip {
+export function locomotionClip(stance: 'normal' | 'combat', idle: AnimClip, vx: number, vz: number, facing: number, combatIdle: AnimClip = 'combatIdle'): AnimClip {
   const speed = Math.hypot(vx, vz);
   if (stance === 'normal') {
     if (speed < STILL_SPEED) return idle;
     return speed < WALK_MAX ? 'walk' : speed < RUN_MAX ? 'run' : 'sprint';
   }
-  if (speed < STILL_SPEED) return 'combatIdle';
+  if (speed < STILL_SPEED) return combatIdle;
   const s = Math.sin(facing);
   const c = Math.cos(facing);
   const fwd = vx * s + vz * c;

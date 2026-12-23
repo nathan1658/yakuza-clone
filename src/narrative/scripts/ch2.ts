@@ -46,6 +46,14 @@ export const CH2_SHRIMP: DialogueGraph = {
         L('hoNam', '笑面虎帶人喺度等我。', 'Smiling Tiger was waiting for me with his men.'),
         L('shrimp', '笑面虎都出埋嚟，即係烏鴉今次玩真嘅。', 'If Smiling Tiger\'s out, then Crow means business this time.', 'nod'),
       ],
+      next: 'mole',
+    },
+    mole: {
+      lines: [
+        L('shrimp', '奇就奇在，佢點知你今晚會嚟避風塘？', 'Funny thing, though. How did he know you were coming here tonight?'),
+        L('hoNam', '我淨係話過畀自己人知。', 'I only told our own people.'),
+        L('shrimp', '咁咪就係自己人囉。', 'Then it was one of your own people.', 'smoke'),
+      ],
       next: 'warning',
     },
     warning: {
@@ -61,7 +69,7 @@ export const CH2_SHRIMP: DialogueGraph = {
     gift: {
       lines: [
         L('shrimp', '拎住，兩塊膠布。今晚唔流血就假嘅喇。', 'Take these. Two plasters. You won\'t get through tonight without bleeding.'),
-        L('shrimp', '記住，浪大唔緊要，最緊要企得穩。', 'Remember: big waves don\'t matter. What matters is keeping your footing.'),
+        L('shrimp', '不過睇你頭先咁打法，兩塊點夠？上返岸，我有樣嘢教你。', 'Though the way you were fighting back there, two won\'t be enough. Come ashore. There\'s something I should teach you.', 'point'),
       ],
       effects: [giveItem('first_aid_plaster', 2)],
       choices: [
@@ -72,13 +80,13 @@ export const CH2_SHRIMP: DialogueGraph = {
     thanks: {
       lines: [
         L('shrimp', '唔使多謝，平安返嚟飲茶就得。', 'No need to thank me. Just come back in one piece for yum cha.'),
-        L('shrimp', '由避風塘返銅鑼灣，沿住軒尼詩道一直行就到崇光。', 'From the shelter, head back along Hennessy Road and you\'ll reach SOGO.', 'point'),
+        L('shrimp', '嚟，船上面打唔開手腳。', 'Come on. There\'s no room to swing on a boat.', 'nod'),
       ],
     },
     crab: {
       lines: [
         L('shrimp', '哈哈，死到臨頭都掛住食，你同你老豆一個樣！', 'Ha! Staring death in the face and still thinking of food. Just like your old man!', 'cheer'),
-        L('shrimp', '阿強！炒碟蟹畀呢位後生仔！', 'Keung! Fry up a crab for this young man!', 'point'),
+        L('shrimp', '阿強！炒碟蟹畀呢位後生仔！食飽咗，上岸打過！', 'Keung! Fry up a crab for this young man! Eat first, then we spar!', 'point'),
       ],
       end: 'crab',
     },
@@ -102,16 +110,88 @@ export const CHICKEN_CH2: DialogueGraph = {
   },
 };
 
-/** 蝦叔 after the chapter-2 talk, while 崇光 is still pending. */
-export const SHRIMP_CH3: DialogueGraph = {
-  id: 'shrimp_ch3',
+/** Beat ch2_lesson, before the bout: 蝦叔 puts his cigarette out. */
+export const CH2_LESSON: DialogueGraph = {
+  id: 'ch2_lesson',
+  entry: 'start',
+  nodes: {
+    start: {
+      lines: [
+        L('shrimp', '你啲拳好硬。不過硬嘢，易斷。', 'You hit hard. But hard things snap.'),
+        L('hoNam', '蝦叔，你識功夫？', 'You know kung fu, Uncle Shrimp?'),
+        L('shrimp', '詠春。細細粒嘅人先要學，因為大隻佬永遠唔會讓你。', 'Wing Chun. It\'s for small people. Big ones never go easy on you.', 'nod'),
+        L('shrimp', '嚟，打我。守住中線，睇準我出手嗰下先擋。', 'Come. Hit me. Hold your centre, and guard at the moment I strike, not before.', 'point'),
+      ],
+    },
+  },
+};
+
+/** Beat ch2_lesson, after it: the maxim, a warning, and where to find the next teacher. */
+export const CH2_LESSON_AFTER: DialogueGraph = {
+  id: 'ch2_lesson_after',
+  entry: 'start',
+  nodes: {
+    start: {
+      lines: [
+        L('shrimp', '得喇得喇，老骨頭畀你打散晒。', 'All right, all right. You\'ve shaken these old bones to bits.', 'shrug'),
+        L('shrimp', '記住八個字：嚟留去送，甩手直衝。', 'Eight words to remember: keep what comes, see off what goes; when the hands part, go straight in.'),
+        L('hoNam', '嚟留去送，甩手直衝。', 'Keep what comes, see off what goes. When the hands part, go straight in.', 'nod'),
+        L('shrimp', '波斯富街仲有個人，對手比我硬。日日喺度攪魚蛋嗰個，得閒去問吓佢。', 'There\'s someone on Percy Street with harder hands than mine. She stirs fishballs all day. Ask her sometime.'),
+      ],
+      next: 'back',
+    },
+    back: {
+      lines: [
+        L('shrimp', '返去嗰陣，唔好淨係睇前面。', 'And on your way back, don\'t only watch what\'s in front of you.'),
+        L('hoNam', '我知。', 'I know.'),
+      ],
+    },
+  },
+};
+
+/** 鬼仔輝 in chapter 1: a new phone, and more money than he should have. */
+export const FAI_CH1: DialogueGraph = {
+  id: 'fai_ch1',
+  entry: 'start',
+  with: 'npc_fai',
+  nodes: {
+    start: {
+      lines: [
+        L('fai', '南哥，睇吓我部新大哥大。萬幾蚊，打去澳門都聽得清清楚楚。', 'Check out my new mobile, Nam-gor. Over ten grand. Clear as a bell, all the way to Macau.', 'phone'),
+        L('hoNam', '你邊度嚟咁多錢？', 'Where did you get that kind of money?'),
+        L('fai', '賭馬囉，行運啫。', 'Horses. I got lucky.', 'shrug'),
+        L('hoNam', '好運嘅人，唔會成日望住個錶。', 'Lucky people don\'t keep checking their watch.'),
+      ],
+    },
+  },
+};
+
+/** 鬼仔輝 in chapter 2, making very sure where 浩南 is going. */
+export const FAI_CH2: DialogueGraph = {
+  id: 'fai_ch2',
+  entry: 'start',
+  with: 'npc_fai',
+  nodes: {
+    start: {
+      lines: [
+        L('fai', '去避風塘？一個人？', 'The typhoon shelter? By yourself?'),
+        L('hoNam', '搵蝦叔傾兩句。', 'Just a word with Uncle Shrimp.'),
+        L('fai', '好，我打個電話話畀兄弟聽你去緊。萬一有事都有個照應。', 'Good. I\'ll make a call, let the brothers know where you\'ll be. Just in case.', 'phone'),
+      ],
+    },
+  },
+};
+
+/** 蝦叔 once the lesson is over, all the way to the showdown. */
+export const SHRIMP_LATER: DialogueGraph = {
+  id: 'shrimp_later',
   entry: 'start',
   with: 'npc_shrimp',
   nodes: {
     start: {
       lines: [
-        L('shrimp', '仲喺度做乜？崇光嗰邊等緊你！', 'What are you still doing here? SOGO is waiting for you!', 'point'),
-        L('shrimp', '沿住軒尼詩道行，過咗電車路就係。', 'Follow Hennessy Road, past the tram tracks.'),
+        L('shrimp', '仲喺度做乜？你啲兄弟等緊你。', 'What are you still doing here? Your brothers are waiting.', 'point'),
+        L('shrimp', '記住：擋嘅時候唔好急。佢出手嗰下，先係你嘅機會。', 'Remember: don\'t rush the guard. The moment he strikes is your opening.'),
       ],
     },
   },

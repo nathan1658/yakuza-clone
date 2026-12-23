@@ -50,7 +50,11 @@ describe('AudioSystem before unlock', () => {
     game.zone = 'typhoon';
     to('freeRoam');
     expect(audio.currentMusic).toBe('explore_harbour');
-    emit('combat:start', { encounterId: 'boss' as never, enemyIds: [], isBoss: true });
+    emit('combat:start', { encounterId: 'mole_fai', enemyIds: [], isBoss: true });
+    to('combat');
+    expect(audio.currentMusic).toBe('combat_duel');
+    to('freeRoam');
+    emit('combat:start', { encounterId: 'sogo_boss', enemyIds: [], isBoss: true });
     to('combat');
     expect(audio.currentMusic).toBe('combat_boss');
     emit('combat:end', { encounterId: 'boss' as never, victory: true, moneyEarned: 0 });

@@ -7,12 +7,27 @@
  */
 import type { Vector3 } from 'three';
 import type { AnimClip, CameraShot, CharacterSpawnDef, ICharacter, MusicId, SfxId } from '../../core/types';
-import { canAct, runDialogue } from '../dialogue/DialogueManager';
+import { isLow, runDialogue } from '../dialogue/DialogueManager';
 import type { Rt } from '../runtime/Env';
+import { NAME_CARDS, type CardId } from '../scripts/fights';
 import { DIALOGUES, type DialogueId } from '../scripts/index';
-import { closeUp, holdOf, lookDown, lowAngle, overShoulder } from './shots';
+import { blocks, clearSide, closeUp, holdOf, lookDown, lowAngle, overShoulder, single } from './shots';
 
 export class SceneAborted extends Error {}
+
+/** The player asked to skip: every remaining wait, move and line of the scene passes at once. */
+class Skip {
+  on = false;
+  private raise: () => void = () => {};
+  readonly fired = new Promise<void>((resolve) => {
+    this.raise = resolve;
+  });
+
+  fire(): void {
+    this.on = true;
+    this.raise();
+  }
+}
 
 export interface SceneOptions {
   /** Stay in 'cutscene' afterwards (the caller moves on to credits). */
@@ -31,6 +46,11 @@ interface Staged {
 
 /** How long a per-line camera takes to settle (it then holds). */
 const LINE_SHOT_SEC = 4;
+/** Two people further apart than this don't fit one over-the-shoulder: the far one is a speck. */
+const SINGLE_FROM = 4;
+
+/** A scene, written against the Kit. */
+export type Script = (k: Kit) => Promise<void>;
 
 export class Kit {
   faded = false;
@@ -38,6 +58,10 @@ export class Kit {
   private framed = '';
   private readonly staged = new Map<string, Staged>();
   private readonly temps: ICharacter[] = [];
+  private readonly walking = new Map<ICharacter, Vector3>();
+  private readonly skipping = new Skip();
+  /** Bystanders out of sight because they stood between the lens and the speaker. */
+  private readonly hidden: ICharacter[] = [];
 
   constructor(readonly rt: Rt, readonly id: string, private readonly live: () => boolean) {}
 
@@ -57,14 +81,23 @@ export class Kit {
     if (!this.alive()) throw new SceneAborted(this.id);
   }
 
+  /** Hurry to the end: whoever is walking arrives, and nothing after this waits. */
+  skip(): void {
+    if (this.skipping.on || !this.alive()) return;
+    for (const [c, to] of this.walking) c.teleport(to);
+    this.walking.clear();
+    this.skipping.fire();
+  }
+
   async wait(sec: number): Promise<void> {
-    await this.rt.clock.wait(sec);
+    if (!this.skipping.on) await Promise.race([this.rt.clock.wait(sec), this.skipping.fired]);
     this.check();
   }
 
   /** Cut to `shot` and hold its last frame until the next cut. Returns at once. */
   cut(shot: CameraShot): void {
     this.framed = '';
+    this.unhide();
     this.play(shot);
   }
 
@@ -80,11 +113,12 @@ export class Kit {
 
   async fade(toBlack: boolean, sec = 0.6): Promise<void> {
     this.faded = toBlack;
-    await this.ctx.ui.fade(toBlack, sec);
+    await this.ctx.ui.fade(toBlack, this.skipping.on ? 0 : sec);
     this.check();
   }
 
   sfx(id: SfxId, position?: Vector3): void {
+    if (this.skipping.on) return;
     this.ctx.audio.playSfx(id, position ? { position } : undefined);
   }
 
@@ -96,13 +130,27 @@ export class Kit {
     this.ctx.cameraRig.shake(intensity, duration);
   }
 
+  /** The big name of someone who matters, over a slow push-in on their face. */
+  async nameCard(id: CardId, who: ICharacter): Promise<void> {
+    if (this.skipping.on) return;
+    const { name, title, nameEn } = NAME_CARDS[id];
+    const shot = closeUp(who.position, who.facing, 3.2, 1.75, 'linear');
+    this.cut(shot);
+    this.hideBetween(shot, who, null);
+    this.sfx('boss_roar', who.position);
+    await Promise.race([this.ctx.ui.showNameCard(name, title, nameEn), this.skipping.fired]);
+    this.check();
+  }
+
   /**
    * The lines of a dialogue graph (effects included). Each line cuts to an
    * over-the-shoulder of whoever is spoken to, unless `frame` is false.
    */
   async talk(id: DialogueId, partner: ICharacter | null = null, frame = true): Promise<string | null> {
     const onLine = frame ? (s: ICharacter | null, l: ICharacter | null) => this.frameLine(s, l) : undefined;
-    const end = await runDialogue(this.ctx, DIALOGUES[id], this.rt.env, { partner, alive: () => this.alive(), onLine });
+    const end = await runDialogue(this.ctx, DIALOGUES[id], this.rt.env, {
+      partner, alive: () => this.alive(), onLine, skip: this.skipping,
+    });
     this.ctx.ui.hideDialogue();
     this.check();
     return end;
@@ -113,8 +161,26 @@ export class Kit {
     if (!speaker) return;
     const key = `${speaker.id}>${listener?.id ?? ''}`;
     if (key === this.framed) return;
-    this.play(lineShot(speaker, listener));
+    const shot = lineShot(speaker, listener);
+    this.unhide();
+    this.hideBetween(shot, speaker, listener);
+    this.play(shot);
     this.framed = key;
+  }
+
+  /** A friend who tagged along must not stand in front of the one who is talking. */
+  private hideBetween(shot: CameraShot, speaker: ICharacter, listener: ICharacter | null): void {
+    const eye = typeof shot.position === 'function' ? shot.position() : shot.position;
+    for (const c of this.ctx.entities.queryRadius(eye, eye.distanceTo(speaker.position) + 1)) {
+      if (c === speaker || c === listener || !blocks(c.position, eye, speaker.position)) continue;
+      c.setVisible(false);
+      this.hidden.push(c);
+    }
+  }
+
+  private unhide(): void {
+    for (const c of this.hidden) if (this.ctx.entities.getCharacter(c.id) === c) c.setVisible(true);
+    this.hidden.length = 0;
   }
 
   /** Take scripted control of a character; brain, idle clip and (for NPCs) spot come back at teardown. */
@@ -149,13 +215,24 @@ export class Kit {
   }
 
   async walk(c: ICharacter, to: Vector3, speed = 1.5): Promise<void> {
-    await this.use(c).moveTo(to, speed);
+    await this.move(c, to, speed);
     this.check();
   }
 
   /** Start walking without waiting for the arrival. */
   go(c: ICharacter, to: Vector3, speed = 1.5): void {
-    void this.use(c).moveTo(to, speed);
+    void this.move(c, to, speed);
+  }
+
+  private async move(c: ICharacter, to: Vector3, speed: number): Promise<void> {
+    this.use(c);
+    if (this.skipping.on) {
+      c.teleport(to);
+      return;
+    }
+    this.walking.set(c, to);
+    await c.moveTo(to, speed);
+    if (this.walking.get(c) === to) this.walking.delete(c);
   }
 
   /** A one-shot plays once; a looping clip (cower, phone) is held as the idle clip until teardown. */
@@ -171,6 +248,7 @@ export class Kit {
    */
   release(): void {
     const { entities } = this.ctx;
+    this.unhide();
     for (const s of this.staged.values()) {
       if (entities.getCharacter(s.c.id) !== s.c) continue;
       s.c.brain = s.brain;
@@ -186,13 +264,20 @@ export class Kit {
 /**
  * The speaker over the listener's shoulder; the side flips with the pair so
  * the axis holds. Someone on the ground is looked down on, and whoever talks
- * down to them is seen from below. Talking to nobody: a close-up.
+ * down to them is seen from below. Talking to nobody: a close-up; across a
+ * street: the speaker alone.
  */
 function lineShot(speaker: ICharacter, listener: ICharacter | null): CameraShot {
   if (!listener || listener === speaker) return closeUp(speaker.position, speaker.facing, LINE_SHOT_SEC);
   const side = speaker.id < listener.id ? 1 : -1;
-  if (!canAct(speaker)) return lookDown(listener.position, speaker.position, side, LINE_SHOT_SEC);
-  if (!canAct(listener)) return lowAngle(speaker.position, speaker.facing, LINE_SHOT_SEC);
+  if (isLow(speaker)) {
+    const a = listener.position;
+    const b = speaker.position;
+    const head = speaker.rig.getBoneWorldPosition('head');
+    return lookDown(a, b, head, clearSide(a, b, head, side), LINE_SHOT_SEC);
+  }
+  if (isLow(listener)) return lowAngle(speaker.position, speaker.facing, LINE_SHOT_SEC);
+  if (listener.position.distanceTo(speaker.position) > SINGLE_FROM) return single(speaker.position, listener.position, side, LINE_SHOT_SEC);
   return overShoulder(listener.position, speaker.position, side, LINE_SHOT_SEC);
 }
 
@@ -200,12 +285,13 @@ function lineShot(speaker: ICharacter, listener: ICharacter | null): CameraShot 
  * Run a scene. Resolves true when the script ran to the end, false when it
  * was aborted (or the game could not enter 'cutscene').
  */
-export async function playScene(rt: Rt, id: string, script: (k: Kit) => Promise<void>, opts: SceneOptions = {}): Promise<boolean> {
+export async function playScene(rt: Rt, id: string, script: Script, opts: SceneOptions = {}): Promise<boolean> {
   const { ctx } = rt;
   const live = opts.alive ?? rt.session.token();
   if (!ctx.state.is('cutscene') && !ctx.state.transition('cutscene', { cutsceneId: id })) return false;
   const kit = new Kit(rt, id, live);
   enter(rt, id);
+  ctx.ui.setSkip(() => kit.skip());
   try {
     await script(kit);
     return kit.alive();
@@ -214,6 +300,7 @@ export async function playScene(rt: Rt, id: string, script: (k: Kit) => Promise<
     return false;
   } finally {
     kit.release();
+    ctx.ui.setSkip(null);
     if (live()) leave(rt, id, kit.faded, opts.keepState ?? false);
   }
 }

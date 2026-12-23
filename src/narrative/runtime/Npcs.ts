@@ -13,7 +13,11 @@ export class Npcs {
   /** Placement each NPC was last put at (absent = not placed by us). */
   private readonly placed = new Map<string, NpcPlacement>();
 
-  constructor(private readonly rt: Rt) {}
+  constructor(
+    private readonly rt: Rt,
+    /** Someone who walks with the player: placed when he appears, then left alone. */
+    private readonly roams: (id: string) => boolean = () => false,
+  ) {}
 
   get(id: string): ICharacter | null {
     const c = this.rt.ctx.entities.getCharacter(id);
@@ -36,11 +40,17 @@ export class Npcs {
       this.placed.delete(def.id);
       return;
     }
-    if (have && this.placed.get(def.id) === want) return;
+    if (have && (this.placed.get(def.id) === want || (this.placed.has(def.id) && this.roams(def.id)))) {
+      this.placed.set(def.id, want);
+      return;
+    }
     const a = anchor(ctx, want.at);
     const pos = want.offsets ? firstWalkable(ctx, want.at, want.offsets) : a.position;
-    if (have) have.teleport(pos, a.yaw);
-    else ctx.entities.spawnCharacter(spawnDefOf(def, pos, a.yaw));
+    const idle = want.idle ?? def.idleClip ?? 'idle';
+    if (have) {
+      have.teleport(pos, a.yaw);
+      have.idleClip = idle;
+    } else ctx.entities.spawnCharacter(spawnDefOf(def, pos, a.yaw, idle));
     this.placed.set(def.id, want);
   }
 }

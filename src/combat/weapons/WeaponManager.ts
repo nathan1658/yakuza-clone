@@ -122,6 +122,8 @@ export class WeaponManager {
     w.state = 'held';
     w.holder = c;
     c.heldWeapon = w;
+    const player = c === this.hub.ctx.entities.player;
+    if (player && w.durability === w.maxDurability && this.hub.skills.has('br_weapon')) w.durability += 2;
     c.rig.attachToHand('right', w.object3d);
     w.object3d.position.copy(w.model.grip).negate();
     if (!announce) return true;
@@ -245,7 +247,8 @@ export class WeaponManager {
   private checkGrip(w: WeaponProp): void {
     const h = w.holder;
     const gone = !h || this.hub.ctx.entities.getCharacter(h.id) !== h;
-    if (!gone && !LETS_GO.has(h.combatState)) return;
+    // A boss only drops his blade when he is out cold.
+    if (!gone && (h.role === 'boss' ? h.combatState !== 'ko' : !LETS_GO.has(h.combatState))) return;
     this.release(w);
     w.vel.set((Math.random() - 0.5) * 3, 2, (Math.random() - 0.5) * 3);
     this.settle(w, 1);
@@ -328,7 +331,7 @@ export class WeaponManager {
 
   private create(kind: WeaponKind, home: PropSpawn | null): WeaponProp {
     const spec = WEAPONS[kind];
-    const w = new WeaponProp(`weapon_${++this.serial}`, kind, spec, buildWeaponModel(kind), home);
+    const w = new WeaponProp(`weapon_${++this.serial}`, kind, spec, buildWeaponModel(kind, this.hub.ctx.world.environment), home);
     this.list.push(w);
     this.hub.ctx.interactions.register(this.interactable(w));
     return w;

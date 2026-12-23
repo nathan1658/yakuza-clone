@@ -93,12 +93,37 @@ const DIALOGUE = {
   headHeight: 1.6,
   behind: 1.1,
   side: 0.55,
+  /** Nose to nose he would hide whoever he talks to: step out this much further. */
+  sideClose: 0.34,
+  closeFrom: 1.9,
+  /** Room a bystander needs beside the line of sight. */
+  body: 0.5,
   up: 0.15,
   lookBias: 0.75,
   drift: 0.05,
+  /** Further apart than this, an over-the-shoulder shows a speck: go in and take the speaker alone. */
+  singleFrom: 4,
+  singleDistance: 2.5,
 };
 
-const SHOWCASE = { location: 'sogo_crossing', angularSpeed: 0.06, radius: 34, height: 11, lookHeight: 14 } as const;
+interface ShowcaseShot {
+  readonly sec: number;
+  readonly fov: number;
+  /** Start and end, as offsets from where the hero stands: [camera, look-at]. */
+  readonly from: readonly [readonly number[], readonly number[]];
+  readonly to: readonly [readonly number[], readonly number[]];
+}
+
+/**
+ * Behind the title: three slow moves round the hero, waiting in the rain at
+ * the foot of 波斯富街, cut like the opening of a film. He stands on the
+ * right of the frame; the logo has the left.
+ */
+const SHOWCASE: readonly ShowcaseShot[] = [
+  { sec: 11, fov: 36, from: [[1.9, 0.75, -4.6], [1.35, 1.35, 0]], to: [[-0.4, 1.15, -4.2], [0.95, 1.4, 0]] },
+  { sec: 10, fov: 48, from: [[0.9, 1.5, 3.4], [-1.8, 2.2, -12]], to: [[0.4, 5.6, 6.2], [-2.6, 3.4, -20]] },
+  { sec: 10, fov: 40, from: [[-7.5, 1.0, 5.2], [-1.2, 2.2, -1]], to: [[-5.2, 1.5, 6.2], [-0.8, 2.0, -1]] },
+];
 
 const SHAKE = { move: 0.3, roll: 0.05 };
 
@@ -144,6 +169,8 @@ export class CameraRig implements ICameraRig, GameSystem {
   private lockTarget: Object3D | null = null;
   private speakerA: Object3D | null = null;
   private speakerB: Object3D | null = null;
+  /** Shoulder the conversation is filmed over; 0 until the first frame of it picks one. */
+  private dialogueSide: 1 | -1 | 0 = 0;
   private sequence: ActiveSequence | null = null;
   private unsubscribe: (() => void) | null = null;
 
@@ -162,7 +189,8 @@ export class CameraRig implements ICameraRig, GameSystem {
   private rigFresh = true;
   private collisionDist = Infinity;
   private showcaseCenter: Vector3 | null = null;
-  private showcaseAngle = 0;
+  private showcaseTime = 0;
+  private showcaseShot = 0;
 
   // Pose pipeline: mode updater → desired → blend → out → camera (+ shake).
   private readonly desiredPos = new Vector3();
@@ -250,6 +278,7 @@ export class CameraRig implements ICameraRig, GameSystem {
   setDialogueFraming(a: Object3D, b: Object3D): void {
     this.speakerA = a;
     this.speakerB = b;
+    this.dialogueSide = 0;
     if (this.currentMode !== 'dialogue') return;
     this.collisionDist = Infinity;
     this.startBlend(BLEND_SEC.dialogue);
@@ -274,7 +303,7 @@ export class CameraRig implements ICameraRig, GameSystem {
 
   shake(intensity: number, duration: number): void {
     const amount = clamp(intensity, 0, 1);
-    if (amount === 0) return;
+    if (amount === 0 || !this.ctx.settings.get('shake')) return;
     // Never shorten or weaken a shake already running.
     const remaining = this.trauma > 0 ? this.trauma / this.traumaDecay : 0;
     this.trauma = Math.max(this.trauma, amount);
@@ -320,6 +349,8 @@ export class CameraRig implements ICameraRig, GameSystem {
     this.currentMode = mode;
     this.collisionDist = Infinity;
     this.startBlend(BLEND_SEC[mode]);
+    // A cut changes the lens with the picture: no zoom drifting out of the title into the game.
+    if (from === 'orbitShowcase') this.fovBase = MODE_FOV[mode];
     if (isOrbitMode(mode)) this.enterOrbit(this.posed ? ORBIT_ENTRY[from] : 'snap');
   }
 
@@ -360,8 +391,9 @@ export class CameraRig implements ICameraRig, GameSystem {
     const d = input.getLookDelta();
     if (d.x === 0 && d.y === 0) return;
     this.mouseIdle = 0;
-    if (!this.activeLock()) this.yaw = applyMouseYaw(this.yaw, d.x, MOUSE_SENSITIVITY);
-    this.pitch = applyMousePitch(this.pitch, d.y, MOUSE_SENSITIVITY);
+    const s = MOUSE_SENSITIVITY * this.ctx.settings.get('sensitivity');
+    if (!this.activeLock()) this.yaw = applyMouseYaw(this.yaw, d.x, s);
+    this.pitch = applyMousePitch(this.pitch, this.ctx.settings.get('invertY') ? -d.y : d.y, s);
   }
 
   private computeDesired(time: GameTime): void {
@@ -443,13 +475,57 @@ export class CameraRig implements ICameraRig, GameSystem {
     dir.normalize();
     const right = this.right.set(-dir.z, 0, dir.x);
     const t = time.realElapsed;
+    const apart = Math.hypot(headB.x - headA.x, headB.z - headA.z);
+    const out = DIALOGUE.side + DIALOGUE.sideClose * clamp(DIALOGUE.closeFrom - apart, 0, 1);
+    if (this.dialogueSide === 0) this.dialogueSide = this.clearerShoulder(a, b, out);
+    right.multiplyScalar(this.dialogueSide);
+    if (apart > DIALOGUE.singleFrom) {
+      this.desiredPos
+        .copy(headB)
+        .addScaledVector(dir, -DIALOGUE.singleDistance)
+        .addScaledVector(right, DIALOGUE.side + DIALOGUE.drift * Math.sin(t * 0.41));
+      this.desiredPos.y += DIALOGUE.drift * Math.sin(t * 0.29);
+      // A little below the eyes, and off to the side he is looking towards.
+      this.desiredLook.copy(headB).addScaledVector(right, DIALOGUE.side * 0.4);
+      this.desiredLook.y -= 0.12;
+      this.resolveCollision(headB, time.realDt);
+      return;
+    }
     this.desiredPos
       .copy(headA)
       .addScaledVector(dir, -DIALOGUE.behind)
-      .addScaledVector(right, DIALOGUE.side + DIALOGUE.drift * Math.sin(t * 0.41));
+      .addScaledVector(right, out + DIALOGUE.drift * Math.sin(t * 0.41));
     this.desiredPos.y += DIALOGUE.up + DIALOGUE.drift * 0.6 * Math.sin(t * 0.29);
     this.desiredLook.lerpVectors(headA, headB, DIALOGUE.lookBias);
     this.resolveCollision(headA, time.realDt);
+  }
+
+  /**
+   * Which of A's shoulders (1 = right) sees B best, judged once per
+   * conversation so the camera never swaps in the middle of a line. A wall
+   * that would push the lens into A's neck counts, and so does anyone standing
+   * in the way.
+   */
+  private clearerShoulder(a: Object3D, b: Object3D, out: number): 1 | -1 {
+    const { physics, entities } = this.ctx;
+    const [headA, headB, dir, right] = [this.anchor, this.other, this.offset, this.right];
+    const cost = (side: 1 | -1): number => {
+      const eye = this.desiredPos.copy(headA).addScaledVector(dir, -DIALOGUE.behind).addScaledVector(right, out * side);
+      const ray = this.rayDir.subVectors(eye, headA);
+      const full = ray.length();
+      const hit = physics.raycast(headA, ray, full + COLLISION_MARGIN, CG.STATIC);
+      let sum = 1 - allowedDistance(hit ? hit.distance : null, full) / full;
+      const [x, z] = [headB.x - eye.x, headB.z - eye.z];
+      const len2 = x * x + z * z;
+      for (const c of entities.queryRadius(headB, Math.sqrt(len2) + 1)) {
+        if (c.object3d === a || c.object3d === b) continue;
+        const [px, pz] = [c.position.x - eye.x, c.position.z - eye.z];
+        const k = clamp((px * x + pz * z) / len2, 0, 1);
+        if (k < 0.97 && Math.hypot(px - x * k, pz - z * k) < DIALOGUE.body) sum += 1;
+      }
+      return sum;
+    };
+    return cost(1) <= cost(-1) + 0.15 ? 1 : -1;
   }
 
   private updateCinematic(time: GameTime): void {
@@ -460,16 +536,23 @@ export class CameraRig implements ICameraRig, GameSystem {
     const t = ease(shot.ease, shot.duration > 0 ? seq.time / shot.duration : 1);
     this.evalShotPoint(shot.position, shot.toPosition, t, this.desiredPos);
     this.evalShotPoint(shot.lookAt, shot.toLookAt, t, this.desiredLook);
-    this.fovBase = shot.fov ?? BASE_FOV;
+    this.fovBase = (typeof shot.fov === 'function' ? shot.fov() : shot.fov) ?? BASE_FOV;
   }
 
   private updateShowcase(dt: number): void {
-    this.showcaseCenter ??= this.ctx.world.getLocation(SHOWCASE.location).position.clone();
+    this.showcaseCenter ??= this.ctx.world.getLocation('player_start').position.clone();
+    this.showcaseTime += dt;
+    let shot = SHOWCASE[this.showcaseShot]!;
+    if (this.showcaseTime >= shot.sec) {
+      this.showcaseTime = 0;
+      this.showcaseShot = (this.showcaseShot + 1) % SHOWCASE.length;
+      shot = SHOWCASE[this.showcaseShot]!;
+    }
+    const t = this.showcaseTime / shot.sec;
     const c = this.showcaseCenter;
-    this.showcaseAngle += SHOWCASE.angularSpeed * dt;
-    const a = this.showcaseAngle;
-    this.desiredPos.set(c.x + Math.sin(a) * SHOWCASE.radius, c.y + SHOWCASE.height, c.z + Math.cos(a) * SHOWCASE.radius);
-    this.desiredLook.set(c.x, c.y + SHOWCASE.lookHeight, c.z);
+    const at = (i: 0 | 1, axis: number): number => lerp(shot.from[i][axis]!, shot.to[i][axis]!, t);
+    this.desiredPos.set(c.x + at(0, 0), c.y + at(0, 1), c.z + at(0, 2));
+    this.desiredLook.set(c.x + at(1, 0), c.y + at(1, 1), c.z + at(1, 2));
   }
 
   // ------------------------------------------------------------------ helpers
@@ -570,7 +653,8 @@ export class CameraRig implements ICameraRig, GameSystem {
   }
 
   private applyFov(dt: number): void {
-    if (this.currentMode !== 'cinematic') this.fovBase = this.dampFov(MODE_FOV[this.currentMode], dt);
+    if (this.currentMode === 'orbitShowcase') this.fovBase = SHOWCASE[this.showcaseShot]!.fov;
+    else if (this.currentMode !== 'cinematic') this.fovBase = this.dampFov(MODE_FOV[this.currentMode], dt);
     this.punchT += dt;
     const fov = this.fovBase + this.punchDelta * punchEnvelope(this.punchT / this.punchDur);
     const cam = this.camera;

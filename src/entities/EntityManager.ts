@@ -4,16 +4,19 @@
  */
 import { Vector3 } from 'three';
 import {
-  FIXED_DT, type CharacterRole, type CharacterSpawnDef, type CombatState, type CombatStats, type Faction,
-  type GameContext, type GameSystem, type GameTime, type ICharacter, type IEntityManager, type WeatherKind,
+  FIXED_DT, type AppearancePreset, type CarryKind, type CharacterRole, type CharacterSpawnDef, type CombatState, type CombatStats, type Faction,
+  type GameContext, type GameSystem, type GameTime, type ICat, type ICharacter, type IEntityManager, type WeatherKind,
 } from '../core/types';
+import { Cat } from './animals/Cat';
+import { Strays } from './animals/Strays';
 import { Character, type FrameClock } from './Character';
 import { IdleBrain } from './IdleBrain';
-import { resolveLook } from './look/build';
+import { acquireLook, resolveLook } from './look/build';
 import { separation } from './motion';
 import { Pedestrians } from './pedestrians/Pedestrians';
 import { PlayerController } from './PlayerController';
 import { playerSaveable } from './playerSave';
+import { Carried } from './props/carry';
 import { characterLighting } from './rig/materials';
 
 type Filter = { role?: CharacterRole; faction?: Faction; alive?: boolean };
@@ -27,6 +30,7 @@ const SEPARATION_RATE = 12;
 const PLAYER_YIELD = 0.25;
 const SHADOW_MAX = 10;
 const SHADOW_RANGE_SQ = 30 * 30;
+const CAT_SHADOW_SQ = 14 * 14;
 /** How soaked clothes and hair get in each weather, and how fast (per second) they wet and dry. */
 const WETNESS: Readonly<Record<WeatherKind, number>> = { clear: 0.1, drizzle: 0.6, rain: 1 };
 const SOAK_RATE = 0.25;
@@ -36,13 +40,16 @@ function matches(c: ICharacter, f: Filter | undefined): boolean {
   return !f || ((!f.role || c.role === f.role) && (!f.faction || c.faction === f.faction) && (f.alive === undefined || c.isAlive() === f.alive));
 }
 
+/** 東星's rank and file: the looks random and story fights draw from. */
+const REGULARS: readonly AppearancePreset[] = ['tsGoonA', 'tsGoonB', 'tsGoonC', 'tsGoonD', 'tsKnife', 'tsBruiser', 'tsLieutenant'];
+
 export class EntityManager implements IEntityManager, GameSystem {
   readonly name = 'entities';
   playerInputEnabled = true;
 
   private readonly byId = new Map<string, Character>();
   private readonly list: Character[] = [];
-  private readonly clock: FrameClock = { alpha: 1 };
+  private readonly clock: FrameClock = { alpha: 1, voice: null };
   private readonly push = new Vector3();
   private readonly pushB = new Vector3();
   private acc = 0;
@@ -51,12 +58,23 @@ export class EntityManager implements IEntityManager, GameSystem {
   private controller: PlayerController | null = null;
   private crowd: Pedestrians | null = null;
   private wetKnown = false;
+  private readonly cats = new Map<string, Cat>();
+  private strays: Strays | null = null;
+  private carried: Carried | null = null;
 
   constructor(private readonly ctx: GameContext) {}
 
   get player(): ICharacter {
     if (!this.hero) throw new Error('[entities] player accessed before EntityManager.init()');
     return this.hero;
+  }
+
+  /** Builds the faces that turn up in packs now, behind the loading screen: a fight must not open on a hitch. */
+  async warmUp(): Promise<void> {
+    for (const preset of REGULARS) {
+      acquireLook(resolveLook(preset));
+      await new Promise((next) => setTimeout(next));
+    }
   }
 
   init(): void {
@@ -72,6 +90,7 @@ export class EntityManager implements IEntityManager, GameSystem {
     ctx.cameraRig.setFollowTarget(hero.object3d);
     ctx.save.register(playerSaveable(ctx, hero));
     this.crowd = new Pedestrians(ctx, hero);
+    this.strays = new Strays(ctx, hero, (id, coat, at, yaw) => this.addCat(id, coat, at, yaw));
   }
 
   spawnCharacter(def: CharacterSpawnDef): ICharacter {
@@ -111,6 +130,26 @@ export class EntityManager implements IEntityManager, GameSystem {
     this.crowd?.setDensity(density);
   }
 
+  bump(at: Vector3, radius: number): Vector3 | null {
+    return this.crowd?.bump(at, radius) ?? null;
+  }
+
+  carry(kind: CarryKind | null): void {
+    if ((this.carried?.kind ?? null) === kind) return;
+    this.carried?.dispose();
+    this.carried = kind ? new Carried(kind, characterLighting.envMap) : null;
+    this.hero?.rig.attachToHand('left', this.carried?.object ?? null);
+  }
+
+  spawnCat(id: string, coat: number, position: Vector3, yaw = 0): ICat {
+    return this.addCat(id, coat, position, yaw);
+  }
+
+  removeCat(id: string): void {
+    this.cats.get(id)?.dispose();
+    this.cats.delete(id);
+  }
+
   fixedUpdate(dt: number): void {
     this.acc -= dt;
     for (const c of this.list) c.fixedUpdate(dt);
@@ -130,6 +169,9 @@ export class EntityManager implements IEntityManager, GameSystem {
     this.controller?.update(time);
     for (const c of this.list) c.update(time);
     this.crowd?.update(time);
+    this.strays?.update(time);
+    for (const c of this.cats.values()) c.update(time);
+    this.hang(time.dt);
     this.shadowBudget();
     this.soak(time.realDt);
   }
@@ -137,6 +179,9 @@ export class EntityManager implements IEntityManager, GameSystem {
   dispose(): void {
     this.crowd?.dispose();
     for (const c of this.list) c.dispose();
+    for (const c of this.cats.values()) c.dispose();
+    this.cats.clear();
+    this.carried?.dispose();
     this.list.length = 0;
     this.byId.clear();
   }
@@ -164,6 +209,23 @@ export class EntityManager implements IEntityManager, GameSystem {
     this.byId.set(id, c);
     this.list.push(c);
     return c;
+  }
+
+  private addCat(id: string, coat: number, position: Vector3, yaw: number): Cat {
+    this.removeCat(id);
+    const cat = new Cat(id, coat, characterLighting.envMap, position, yaw);
+    this.ctx.engine.scene.add(cat.root);
+    this.cats.set(id, cat);
+    return cat;
+  }
+
+  /** Whatever is in his left hand swings from it. */
+  private hang(dt: number): void {
+    const { hero, carried } = this;
+    if (!hero || !carried) return;
+    const v = hero.desiredVelocity;
+    hero.rig.root.updateMatrixWorld();
+    carried.hang(hero.facing, Math.hypot(v.x, v.z), dt);
   }
 
   /** Pushes overlapping bodies apart through the KCC so walls still hold; the player yields less. */
@@ -200,6 +262,7 @@ export class EntityManager implements IEntityManager, GameSystem {
   private shadowBudget(): void {
     const eye = this.ctx.cameraRig.camera.position;
     for (const c of this.list) c.rig.setCastShadow(false);
+    for (const c of this.cats.values()) c.mesh.castShadow = c.position.distanceToSquared(eye) < CAT_SHADOW_SQ;
     for (let n = 0; n < SHADOW_MAX; n++) {
       let best: Character | null = null;
       let bestD = SHADOW_RANGE_SQ;

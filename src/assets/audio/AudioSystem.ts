@@ -62,6 +62,10 @@ export class AudioSystem implements IAudioSystem, GameSystem {
     return this.requested;
   }
 
+  get musicTime(): number | null {
+    return this.c?.state === 'running' ? this.music?.position ?? null : null;
+  }
+
   init(): void {
     this.volumes = loadVolumes(this.store);
     const { events } = this.ctx;
@@ -69,7 +73,7 @@ export class AudioSystem implements IAudioSystem, GameSystem {
     this.offs.push(
       events.on('state:changed', ({ to }) => d.onState(to)),
       events.on('zone:changed', () => d.onZone()),
-      events.on('combat:start', ({ isBoss }) => d.onCombatStart(isBoss)),
+      events.on('combat:start', ({ isBoss, encounterId }) => d.onCombatStart(isBoss, encounterId !== 'sogo_boss')),
       events.on('combat:end', ({ victory }) => d.onCombatEnd(victory)),
       events.on('boss:phase', ({ phase }) => d.onBossPhase(phase)),
     );

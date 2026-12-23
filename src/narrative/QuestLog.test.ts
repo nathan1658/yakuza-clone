@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { QUESTS } from './scripts/quests';
 import { QuestLog, type QuestChange } from './QuestLog';
 
 function logWithEvents(): { log: QuestLog; events: QuestChange[] } {
@@ -10,13 +11,7 @@ describe('QuestLog', () => {
   it('starts with chapter 1 active and everything else locked', () => {
     const { log } = logWithEvents();
     const byId = Object.fromEntries(log.views().map((v) => [v.id, v.status]));
-    expect(byId).toEqual({
-      main_ch1: 'active',
-      main_ch2: 'locked',
-      main_ch3: 'locked',
-      sub_debt: 'locked',
-      sub_pager: 'locked',
-    });
+    expect(byId).toEqual(Object.fromEntries(QUESTS.map((q) => [q.id, q.id === 'main_ch1' ? 'active' : 'locked'])));
     expect(log.tracked()).toEqual({ titleZh: '第一章 波斯富街', objectiveZh: '去波斯富街搵山雞' });
   });
 

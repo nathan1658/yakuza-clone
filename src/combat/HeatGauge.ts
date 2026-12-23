@@ -12,6 +12,17 @@ export class HeatGauge {
     return this.meter.value;
   }
 
+  /** 氣聚丹田 / 心如止水. */
+  tune(gain: number, steady: boolean): void {
+    this.meter.gain = gain;
+    this.meter.steady = steady;
+  }
+
+  /** Taking a hit costs heat, unless he has learnt to keep still. */
+  hurt(amount: number): void {
+    if (!this.meter.steady) this.add(amount);
+  }
+
   add(amount: number): void {
     const r = this.meter.add(amount);
     if (r.changed) this.emit();

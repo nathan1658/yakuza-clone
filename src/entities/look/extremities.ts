@@ -1,46 +1,68 @@
 /**
- * Hands and shoes, rigid on their bones. Hands are loose fists closed round
- * the palm socket (CharacterRig: grip along +Z, 6 cm below the wrist), so a
- * weapon or umbrella sits in the curl of the fingers. Shoes are lofted
- * uppers on a separate sole: leather dress shoes or canvas sneakers.
+ * Hands and shoes. Hands are modelled open, with a joint at the knuckles, one
+ * at the middle of the fingers and one for the thumb, so the rig can close
+ * them into a fist, round a weapon, or leave them hanging loose. Shoes are
+ * lofted uppers on a separate sole: leather dress shoes or canvas sneakers.
  */
 import type { Look } from './body';
-import { blend, KIND, luma, MeshBuilder, paint, rigid, shade, tint, type P, type Ring } from './MeshBuilder';
+import { KNUCKLE, MIDDLE, THUMB } from '../rig/skeleton';
+import { blend, KIND, lerp, luma, MeshBuilder, paint, rigid, shade, smooth, tint, type P, type Ring, type SkinFn } from './MeshBuilder';
 
-/** Finger paths in the hand's (x out, y down the arm) plane: palm, knuckle, first joint, second joint, tip. */
-const CURL: readonly (readonly [number, number])[] = [
-  [0.009, -0.074], [0.005, -0.093], [-0.017, -0.103], [-0.034, -0.091], [-0.038, -0.07], [-0.028, -0.058],
+/** Per finger: z across the hand, knuckle drop, length past the knuckle, radius. Index first. */
+const FINGERS: readonly (readonly [z: number, drop: number, length: number, r: number])[] = [
+  [0.0282, 0.002, 0.077, 0.0089], [0.0096, 0, 0.085, 0.0093], [-0.0093, 0.0015, 0.079, 0.0089], [-0.0272, 0.007, 0.062, 0.0078],
 ];
-/** Per finger: z across the fist, length scale, knuckle drop, radius. Index first. */
-const FINGERS: readonly (readonly [number, number, number, number])[] = [
-  [0.026, 0.95, 0.002, 0.0092], [0.0085, 1, 0, 0.0095], [-0.0095, 0.97, 0.002, 0.009], [-0.0265, 0.82, 0.008, 0.0078],
+/** Thickness down a finger, knuckle to tip, and how far the last joint already bends to the palm. */
+const FINGER: readonly (readonly [along: number, girth: number, bend: number])[] = [
+  [-0.34, 0.62, -0.002], [-0.16, 0.9, -0.001], [0, 1.07, 0], [0.24, 0.94, 0], [0.5, 1.04, 0], [0.64, 0.92, -0.001], [0.78, 0.95, -0.003], [0.9, 0.86, -0.0065], [1, 0.62, -0.0095],
 ];
-const THUMB: readonly P[] = [[-0.006, -0.02, 0.03], [-0.026, -0.04, 0.045], [-0.043, -0.062, 0.038], [-0.049, -0.078, 0.02], [-0.047, -0.085, 0.007]];
-
-/** Knuckles and finger joints read a touch darker than the backs of the fingers. */
-const jointShade = (_p: P, u: number): number => 1 - 0.08 * Math.exp(-(((u - 0.2) / 0.08) ** 2)) - 0.05 * Math.exp(-(((u - 0.6) / 0.08) ** 2));
+const THUMB_PATH: readonly (readonly [x: number, y: number, z: number, r: number])[] = [
+  [-0.004, -0.014, 0.018, 0.0125], [-0.008, -0.03, 0.03, 0.0132], [-0.0135, -0.048, 0.0425, 0.0112], [-0.0185, -0.062, 0.0505, 0.0112],
+  [-0.0225, -0.074, 0.056, 0.0102], [-0.0255, -0.083, 0.059, 0.0072],
+];
+const PALM: readonly (readonly [y: number, x: number, rx: number, rz: number])[] = [
+  [0.03, 0, 0.027, 0.021], [0.008, 0, 0.0272, 0.0232], [-0.012, 0, 0.0222, 0.0285], [-0.034, 0.0005, 0.0165, 0.036], [-0.06, 0.0015, 0.0148, 0.0395], [-0.084, 0.003, 0.0125, 0.0392], [-0.094, 0.003, 0.0095, 0.0365],
+];
 
 export function buildHands(b: MeshBuilder, look: Look): void {
   // Hands are a little drier and rougher than the face.
   const skin = paint(look.skinTone, KIND.skin, 0.58);
+  const nail = paint(blend(tint(look.skinTone, 1.08, 0.98, 0.96), 0xf0c8c0, 0.35), KIND.skin, 0.28);
+  const knuckle = tint(look.skinTone, 0.95, 0.82, 0.79);
+  const k = Math.sqrt(b.p.w.limb);
   for (const side of ['L', 'R'] as const) {
     const x = side === 'L' ? 1 : -1;
     const w = b.at(`hand${side}`);
-    const bone = rigid(`hand${side}`);
-    const k = Math.sqrt(b.p.w.limb);
     const at = (px: number, py: number, pz: number): P => [w[0] + px * x * k, w[1] + py, w[2] + pz * k];
-    b.box(at(0.004, -0.047, 0.004), [0.02 * k, 0.041, 0.04 * k], bone, skin, { round: 0.45, segs: 16 });
-    b.ellipsoid(at(-0.014, -0.032, 0.022), [0.014 * k, 0.022, 0.017 * k], bone, skin, { segs: 10 });
-    for (const [z, scale, drop, r] of FINGERS) {
-      const base = CURL[1];
-      const rings: Ring[] = CURL.map(([cx, cy], i) => {
-        const rr = r * k * (i === 1 ? 1.08 : 1 - i * 0.03);
-        return { c: at(base[0] + (cx - base[0]) * scale, base[1] + (cy - base[1]) * scale - drop, z), rx: rr, rz: rr };
-      });
-      b.sweep(rings, { sides: 8, sub: 2, capEnd: true, shade: jointShade }, bone, skin);
+    const palm = rigid(`hand${side}`);
+    b.sweep(PALM.map(([y, cx, rx, rz]) => ({ c: at(cx, y, 0), rx: rx * k, rz: rz * k, n: 2.6 })), { sides: 16, sub: 2, capStart: true, capEnd: true, dome: 0.6 }, palm, skin);
+    // The balls of the thumb and of the little finger.
+    b.ellipsoid(at(-0.0085, -0.037, 0.02), [0.0125 * k, 0.024, 0.0155 * k], palm, skin, { segs: 10, rot: [-0.35, 0, 0] });
+    b.ellipsoid(at(-0.0085, -0.048, -0.022), [0.0095 * k, 0.026, 0.0125 * k], palm, skin, { segs: 9 });
+    const bend: SkinFn = (p) => {
+      const y = p[1] - w[1];
+      const down = smooth(KNUCKLE[1] + 0.008, KNUCKLE[1] - 0.008, y);
+      const tip = smooth(KNUCKLE[1] + MIDDLE[1] + 0.007, KNUCKLE[1] + MIDDLE[1] - 0.007, y);
+      return [[`hand${side}`, 1 - down], [`fingers${side}`, down * (1 - tip)], [`tips${side}`, down * tip]];
+    };
+    for (const [z, drop, length, r] of FINGERS) {
+      const y0 = KNUCKLE[1] - drop;
+      const rings: Ring[] = FINGER.map(([u, girth, bent]) => ({ c: at(KNUCKLE[0] + bent, y0 - length * u, z * lerp(1, 0.94, Math.max(0, u))), rx: r * k * girth, rz: r * k * girth * 0.97 }));
+      const tone = { ...skin, colorAt: (p: P) => {
+        const u = (w[1] + y0 - p[1]) / length;
+        const back = smooth(-0.002, 0.006, (p[0] - w[0]) * x);
+        return blend(look.skinTone, knuckle, back * Math.max(Math.exp(-(((u - 0.02) / 0.09) ** 2)), 0.8 * Math.exp(-(((u - 0.51) / 0.07) ** 2)), 0.5 * Math.exp(-(((u - 0.79) / 0.05) ** 2))));
+      } };
+      b.sweep(rings, { sides: 8, sub: 2, capEnd: true, dome: 0.8 }, bend, tone);
+      if (b.detail >= 1) b.ellipsoid(at(KNUCKLE[0] + r * 0.68 - 0.0045, y0 - length * 0.92, z * 0.94), [0.0016 * k, 0.0062, 0.0052 * k], bend, nail, { segs: 8, rot: [0, 0, -x * 0.32] });
     }
-    const thumb: Ring[] = THUMB.map((p, i) => ({ c: at(p[0], p[1], p[2]), rx: (0.0118 - i * 0.0006) * k, rz: (0.0105 - i * 0.0005) * k }));
-    b.sweep(thumb, { sides: 9, sub: 2, capEnd: true, shade: jointShade }, bone, skin);
+    const joint = THUMB[1];
+    const thumb: SkinFn = (p) => {
+      const t = smooth(joint + 0.01, joint - 0.012, p[1] - w[1]);
+      return [[`hand${side}`, 1 - t], [`thumb${side}`, t]];
+    };
+    b.sweep(THUMB_PATH.map(([px, py, pz, r]) => ({ c: at(px, py, pz), rx: r * k, rz: r * k * 0.94 })), { sides: 9, sub: 2, capEnd: true, dome: 0.8 }, thumb, skin);
+    if (b.detail >= 1) b.ellipsoid(at(-0.0185, -0.0765, 0.0635), [0.0052 * k, 0.0068, 0.0018 * k], thumb, nail, { segs: 8, rot: [0.5, x * 0.35, 0] });
   }
 }
 

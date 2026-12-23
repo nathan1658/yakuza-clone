@@ -7,8 +7,8 @@ export interface MenuItem {
   readonly enabled: boolean;
   /** Return false to refuse (plays ui_cancel instead of ui_confirm). */
   activate?(): boolean | void;
-  /** Left/right on this row (sliders, shop actions). Rows without it let the owner use left/right. */
-  horizontal?(dir: 1 | -1): void;
+  /** Left/right on this row (sliders, shop actions). Without it, or on `false`, the owner may use the press. */
+  horizontal?(dir: 1 | -1): boolean | void;
   /** The cursor landed here (update a detail panel, etc.). */
   focus?(): void;
 }
@@ -61,8 +61,7 @@ export class MenuList {
   horizontal(dir: 1 | -1): boolean {
     const item = this.current;
     if (!item?.horizontal || !item.enabled) return false;
-    item.horizontal(dir);
-    return true;
+    return item.horizontal(dir) !== false;
   }
 
   move(delta: 1 | -1): void {
@@ -82,6 +81,7 @@ export class MenuList {
     this.items.forEach((item, k) => toggle(item.el, 'is-selected', k === i));
     this.cursor = i;
     if (sound) this.audio.playSfx('ui_move');
+    this.items[i]?.el.scrollIntoView({ block: 'nearest' });
     this.items[i]?.focus?.();
   }
 

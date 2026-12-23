@@ -6,6 +6,11 @@
 import { Vector3 } from 'three';
 import type { GameContext, LocationId } from '../../core/types';
 
+/** Distance on the ground. */
+export function flat(a: { x: number; z: number }, b: { x: number; z: number }): number {
+  return Math.hypot(a.x - b.x, a.z - b.z);
+}
+
 export function anchor(ctx: GameContext, at: LocationId): { position: Vector3; yaw: number } {
   const loc = ctx.world.getLocation(at);
   return { position: loc.position.clone(), yaw: loc.yaw };

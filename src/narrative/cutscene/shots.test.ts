@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Vec3Source } from '../../core/types';
-import { behind, closeUp, craneUp, establishing, holdOf, lookDown, lowAngle, overShoulder, track, twoShot, yawDir } from './shots';
+import { behind, blocks, clearSide, closeUp, craneUp, establishing, holdOf, lookDown, lowAngle, overShoulder, single, track, twoShot, yawDir } from './shots';
 
 const v = (s: Vec3Source | undefined): Vector3 => {
   if (!s) throw new Error('missing');
@@ -45,9 +45,26 @@ describe('shots', () => {
   });
 
   it('look-down sits high over A and aims at the ground by B', () => {
-    const s = lookDown(new Vector3(0, 0, 0), new Vector3(0, 0, 2), 1, 2);
+    const s = lookDown(new Vector3(0, 0, 0), new Vector3(0, 0, 2), new Vector3(-0.8, 0.3, 2), 1, 2);
     expect(v(s.position).z).toBeLessThan(0);
     expect(v(s.position).y).toBeGreaterThan(v(s.lookAt).y + 1);
+  });
+
+  it('knows who stands in the way', () => {
+    const eye = new Vector3(0, 1.6, 0);
+    const him = new Vector3(0, 0, 4);
+    expect(blocks(new Vector3(0.3, 0, 2), eye, him)).toBe(true);
+    expect(blocks(new Vector3(1.2, 0, 2), eye, him)).toBe(false);
+    expect(blocks(new Vector3(0, 0, 6), eye, him)).toBe(false);
+    expect(blocks(new Vector3(0, 0, -1), eye, him)).toBe(false);
+  });
+
+  it('looks past the shoulder on the side where the head is', () => {
+    const a = new Vector3(0, 0, 0);
+    const b = new Vector3(0, 0, 2); // seen from a, right is -X
+    expect(clearSide(a, b, new Vector3(-0.9, 0.3, 2), -1)).toBe(1);
+    expect(clearSide(a, b, new Vector3(0.9, 0.3, 2), 1)).toBe(-1);
+    expect(clearSide(a, b, new Vector3(0.1, 0.8, 2), -1)).toBe(-1);
   });
 
   it('low angle looks up at the face from in front', () => {
@@ -68,6 +85,14 @@ describe('shots', () => {
     target.set(3, 0, 4);
     expect(v(s.lookAt).x).toBeCloseTo(3);
     expect(v(s.lookAt).z).toBeCloseTo(4);
+  });
+
+  it('single stands close to the speaker, on the listener\'s side', () => {
+    const s = single(new Vector3(0, 0, 0), new Vector3(0, 0, 9), 1, 4);
+    expect(v(s.position).z).toBeCloseTo(2.5);
+    expect(v(s.toPosition!).z).toBeLessThan(2.5);
+    // The camera and the empty half of the frame are on opposite sides.
+    expect(Math.sign(v(s.position).x)).toBe(-Math.sign(v(s.lookAt).x));
   });
 
   it('close-up is in front of the face', () => {

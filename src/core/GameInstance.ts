@@ -16,6 +16,7 @@ import { InputManager } from './InputManager';
 import { PhysicsWorld } from './PhysicsWorld';
 import { CameraRig } from './CameraRig';
 import { SaveSystem } from './SaveSystem';
+import { Settings } from './Settings';
 import { InteractionRegistry } from './InteractionRegistry';
 import { GameStateMachine } from '../state/GameStateMachine';
 import { AudioSystem } from '../assets/audio/AudioSystem';
@@ -39,12 +40,14 @@ export class GameInstance {
 
   async boot(): Promise<void> {
     const events = new EventBus<GameEvents>();
-    const input = new InputManager(this.gameRoot);
+    const settings = new Settings();
+    const input = new InputManager(this.gameRoot, settings);
     const physics = await PhysicsWorld.create();
     const engine = new GameEngine(this.gameRoot, input, physics);
 
     const ctx = {} as Mutable<GameContext>;
     ctx.debug = parseDebugFlags(location.search);
+    ctx.settings = settings;
     ctx.events = events;
     ctx.input = input;
     ctx.physics = physics;
@@ -56,7 +59,8 @@ export class GameInstance {
     ctx.ui = new UIManager(ctx, this.uiRoot);
     ctx.cameraRig = new CameraRig(ctx);
     ctx.world = new World(ctx);
-    ctx.entities = new EntityManager(ctx);
+    const entities = new EntityManager(ctx);
+    ctx.entities = entities;
     ctx.inventory = new Inventory(ctx);
     ctx.combat = new CombatSystem(ctx);
     ctx.narrative = new Narrative(ctx);
@@ -77,9 +81,16 @@ export class GameInstance {
       ctx.ui.showLoading(i / initOrder.length, s.name);
       await s.init();
     }
+    ctx.ui.showLoading(1, '召集人馬');
+    await entities.warmUp();
     for (const s of updateOrder) engine.addSystem(s);
 
     this.wireAppFlow();
+    const quality = (): void => engine.setQuality(settings.get('quality'));
+    settings.onChange((key) => {
+      if (key === 'quality') quality();
+    });
+    quality();
     if (ctx.debug.enabled) (window as unknown as { __game: GameContext }).__game = ctx;
 
     engine.start();

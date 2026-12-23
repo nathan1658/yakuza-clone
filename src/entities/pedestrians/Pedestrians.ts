@@ -8,7 +8,7 @@ import { turnTowards } from '../../core/math';
 import type { AnimClip, AnimClipDef, GameContext, GameTime, ICharacter } from '../../core/types';
 import { LOCO_SPEED, WALK } from '../anim/clips/locomotion';
 import { CLIP_LIBRARY } from '../anim/library';
-import { randomLook } from '../look/presets';
+import { resolveLook } from '../look/build';
 import { CharacterRig } from '../rig/CharacterRig';
 import { steerAround } from '../motion';
 import { createUmbrella, UMBRELLA_WALK } from './umbrella';
@@ -30,8 +30,11 @@ const SPAWN_MIN_SQ = 20 * 20;
 const SPAWN_MAX = 55;
 const SPAWN_TRIES = 6;
 const IN_VIEW_SQ = 40 * 40;
+/** Walked into: a stumble, then a few words. */
+const SORE_SEC = 2.6;
+const STUMBLE_SEC = 0.35;
 
-type Mode = 'walk' | 'flee' | 'react';
+type Mode = 'walk' | 'flee' | 'react' | 'bumped';
 
 interface Ped {
   rig: CharacterRig;
@@ -43,6 +46,8 @@ interface Ped {
   speed: number;
   mode: Mode;
   react: AnimClip;
+  /** Seconds left of being annoyed at whoever walked into him. */
+  sore: number;
   lodDt: number;
   lodPhase: number;
 }
@@ -83,6 +88,19 @@ export class Pedestrians {
     for (let i = 0; i < this.active; i++) this.tick(this.peds[i], time.dt, wet);
   }
 
+  /** Whoever the player just ran into stumbles, turns round and tells him so. */
+  bump(at: Vector3, radius: number): Vector3 | null {
+    for (let i = 0; i < this.active; i++) {
+      const p = this.peds[i];
+      const pos = p.rig.root.position;
+      if (p.mode !== 'walk' || !p.rig.root.visible || Math.hypot(pos.x - at.x, pos.z - at.z) > radius) continue;
+      p.mode = 'bumped';
+      p.sore = SORE_SEC;
+      return pos;
+    }
+    return null;
+  }
+
   dispose(): void {
     for (const off of this.offs) off();
     for (const p of this.peds) p.rig.dispose();
@@ -90,7 +108,7 @@ export class Pedestrians {
   }
 
   private create(i: number): Ped {
-    const rig = new CharacterRig(randomLook(), 'walk');
+    const rig = new CharacterRig(resolveLook('pedestrian'), 'walk');
     rig.setCastShadow(false);
     rig.root.name = `pedestrian_${i}`;
     const umbrella = createUmbrella(Math.random());
@@ -98,7 +116,7 @@ export class Pedestrians {
     this.ctx.engine.scene.add(rig.root);
     const ped: Ped = {
       rig, umbrella, path: this.paths[0], node: 0, dir: 1, lane: LANE_MIN + Math.random() * LANE_SPAN,
-      speed: 1.2 + Math.random() * 0.4, mode: 'walk', react: 'cower', lodDt: 0, lodPhase: i % 3,
+      speed: 1.2 + Math.random() * 0.4, mode: 'walk', react: 'cower', sore: 0, lodDt: 0, lodPhase: i % 3,
     };
     if (!this.place(ped, 0)) rig.root.visible = false;
     return ped;
@@ -113,7 +131,7 @@ export class Pedestrians {
     }
     if (this.fighting && p.mode === 'walk' && d2 < FLEE_UNTIL_SQ) p.mode = 'flee';
     if (p.mode === 'flee' && d2 >= FLEE_UNTIL_SQ) this.startReact(p, d2);
-    const clip = p.mode === 'walk' ? this.walk(p, dt, wet) : p.mode === 'flee' ? this.flee(p, dt) : this.react(p, dt);
+    const clip = p.mode === 'walk' ? this.walk(p, dt, wet) : p.mode === 'flee' ? this.flee(p, dt) : p.mode === 'bumped' ? this.sore(p, dt) : this.react(p, dt);
     p.umbrella.visible = wet;
     const rate = p.mode === 'walk' ? p.speed / WALK.speed : 1;
     this.animate(p, clip, rate, dt, d2 > LOD_SQ);
@@ -148,6 +166,13 @@ export class Pedestrians {
   private react(p: Ped, dt: number): AnimClipDef {
     p.rig.root.rotation.y = turnTowards(p.rig.root.rotation.y, this.yawToPlayer(p), TURN * dt);
     return CLIP_LIBRARY[p.react];
+  }
+
+  private sore(p: Ped, dt: number): AnimClipDef {
+    p.sore -= dt;
+    if (p.sore <= 0) this.rejoin(p);
+    p.rig.root.rotation.y = turnTowards(p.rig.root.rotation.y, this.yawToPlayer(p), TURN * dt);
+    return CLIP_LIBRARY[p.sore > SORE_SEC - STUMBLE_SEC ? 'hitLight' : 'talkAngry'];
   }
 
   /** Far away and safe: some cheer the fight on, the rest cower. */

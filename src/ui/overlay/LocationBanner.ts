@@ -21,6 +21,12 @@ export class LocationBanner {
     this.sweep = el('div', 'yk-location-sweep', this.root);
   }
 
+  /** A scene has started: the card is in its way. */
+  hide(): void {
+    this.until = 0;
+    for (const a of this.root.getAnimations()) a.cancel();
+  }
+
   /** Re-announcing the zone that is already on screen does nothing. */
   show(zone: ZoneId): void {
     const now = this.clock.now;

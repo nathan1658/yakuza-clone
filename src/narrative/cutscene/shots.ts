@@ -8,6 +8,8 @@ import type { CameraShot, EaseName } from '../../core/types';
 
 const HEAD = 1.6;
 const CHEST = 1.35;
+/** Half the room a body needs beside a line of sight. */
+const BODY = 0.55;
 /** A shot that never ends on its own; the next shot replaces it. */
 const HOLD_SEC = 600;
 
@@ -35,12 +37,36 @@ export function overShoulder(a: Vector3, b: Vector3, side: 1 | -1, duration: num
   return { position: shoulderSpot(a, b, side), lookAt: new Vector3(b.x, b.y + HEAD - 0.1, b.z), fov: 45, duration };
 }
 
-/** Over standing `a`'s shoulder (side 1 = right), looking down at `b` lying on the ground. */
-export function lookDown(a: Vector3, b: Vector3, side: 1 | -1, duration: number): CameraShot {
+/** `who` alone from the waist up, talking to someone across the street at `to`; the camera stands on that side, drifting in. */
+export function single(who: Vector3, to: Vector3, side: 1 | -1, duration: number): CameraShot {
+  const dir = flatDir(who, to);
+  const at = (d: number) => who.clone().addScaledVector(dir, d).addScaledVector(rightOf(dir), 0.5 * -side).setY(who.y + HEAD - 0.05);
+  // Off-centre, with the empty side in front of the face.
+  const lookAt = who.clone().addScaledVector(rightOf(dir), 0.22 * side).setY(who.y + CHEST + 0.05);
+  return { position: at(2.5), toPosition: at(2.2), lookAt, fov: 42, duration, ease: 'linear' };
+}
+
+/** Over standing `a`'s shoulder (side 1 = right), looking down at `b` on the ground, whose head is at `head`. */
+export function lookDown(a: Vector3, b: Vector3, head: Vector3, side: 1 | -1, duration: number): CameraShot {
   const dir = flatDir(a, b);
   const position = a.clone().addScaledVector(dir, -1.1).addScaledVector(rightOf(dir), 0.7 * side);
   position.y = 2.1;
-  return { position, lookAt: new Vector3(b.x, 0.35, b.z), fov: 45, duration };
+  return { position, lookAt: new Vector3(b.x, 0.35, b.z).lerp(head, 0.6), fov: 45, duration };
+}
+
+/** Is someone standing at `p` in the way of a camera at `eye` filming `subject`? */
+export function blocks(p: Vector3, eye: Vector3, subject: Vector3): boolean {
+  const x = subject.x - eye.x;
+  const z = subject.z - eye.z;
+  const len2 = x * x + z * z;
+  const t = len2 < 1e-6 ? 0 : Math.min(1, Math.max(0, ((p.x - eye.x) * x + (p.z - eye.z) * z) / len2));
+  return Math.hypot(eye.x + x * t - p.x, eye.z + z * t - p.z) < BODY;
+}
+
+/** Which of `a`'s shoulders gives a clear view of `head`; `fallback` when it is straight ahead. */
+export function clearSide(a: Vector3, b: Vector3, head: Vector3, fallback: 1 | -1): 1 | -1 {
+  const off = rightOf(flatDir(a, b)).dot(new Vector3(head.x - a.x, 0, head.z - a.z));
+  return Math.abs(off) < 0.3 ? fallback : off > 0 ? 1 : -1;
 }
 
 /** A camera parked at `position` that keeps its eyes on a moving `target` (feet position). */

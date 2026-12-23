@@ -5,16 +5,26 @@
  * so after a load the current beat simply fires again (a saved pending
  * fight resumes straight into the fight).
  */
+import type { Companion } from '../runtime/Companion';
 import { openShop, saveGame } from '../runtime/Converse';
-import { giveItem, type Rt } from '../runtime/Env';
+import type { Rt } from '../runtime/Env';
 import type { Npcs } from '../runtime/Npcs';
+import { flat } from '../runtime/place';
 import { talkOption, type TalkState } from '../runtime/Talk';
+import type { HotspotDef } from '../../core/types';
 import type { DialogueId } from '../scripts/index';
-import { beatDef, nextBeat, type BeatId, type ChapterNo } from './beats';
+import type { PhotoSpot } from '../scripts/photo';
+import { BEATS, beatDef, beatIndex, nextBeat, type BeatId, type ChapterNo } from './beats';
 import { CHAPTERS } from './chapters';
 import { AUTOSAVE_TOAST, Run } from './Run';
+import { FROM_TALK, sideFight, takePhoto, afterTalk } from './sideQuests';
 
 type BeatScript = (r: Run) => Promise<boolean>;
+
+/** Stall keepers who are also part of the story. */
+const VENDOR_TALK: Partial<Record<HotspotDef['id'], string>> = {
+  hs_curry_fishball: 'npc_auntie', hs_cha_chaan_teng: 'npc_ctt_boss', hs_newsstand: 'npc_newsstand',
+};
 
 const CHAPTER_WEATHER_SEC = 8;
 const CREDITS_FADE_SEC = 1.5;
@@ -36,6 +46,35 @@ async function meetShrimp(r: Run): Promise<boolean> {
   return end !== null && r.alive();
 }
 
+/** 蝦叔 teaches by hitting: the bout, then what it was for. */
+async function lesson(r: Run): Promise<boolean> {
+  return (await r.sceneThenFight('ch2_lesson', 'train_wingchun')) && r.scene('ch2_lesson_after');
+}
+
+/** 山雞 is on his feet as soon as it kicks off, and fights beside him. */
+async function rescue(r: Run): Promise<boolean> {
+  const { combat, entities } = r.rt.ctx;
+  combat.setAlly(entities.getCharacter('npc_chicken') ?? null);
+  try {
+    return (await r.sceneThenFight('ch3_rescue', 'mole_ambush')) && (await r.scene('ch3_rescue_after'));
+  } finally {
+    combat.setAlly(null);
+  }
+}
+
+async function tigerFight(r: Run): Promise<boolean> {
+  if (!(await r.sceneThenFight('ch3_tiger', 'mole_tiger'))) return false;
+  r.afterFight('mole_tiger');
+  r.clearAway('boss_tiger');
+  return true;
+}
+
+async function crossing(r: Run): Promise<boolean> {
+  const won = await r.sceneThenFight('ch4_crossing', 'sogo_goons');
+  if (won) r.afterFight('sogo_goons');
+  return won;
+}
+
 async function rollCredits(r: Run): Promise<void> {
   const { ctx } = r.rt;
   ctx.audio.playMusic('ending');
@@ -49,7 +88,7 @@ async function rollCredits(r: Run): Promise<void> {
 }
 
 async function ending(r: Run): Promise<boolean> {
-  const { ctx } = r.rt;
+  const { ctx, clock } = r.rt;
   if (!(await r.scene('ending', true))) return false;
   await rollCredits(r);
   if (!r.alive()) return false;
@@ -57,7 +96,9 @@ async function ending(r: Run): Promise<boolean> {
   ctx.state.transition('freeRoam');
   ctx.cameraRig.snapBehindTarget();
   void ctx.ui.fade(false, CREDITS_FADE_SEC);
-  return true;
+  await clock.wait(CREDITS_FADE_SEC + 1);
+  if (r.alive()) await r.talk('stinger', null);
+  return r.alive();
 }
 
 const BEAT_SCRIPTS: Record<BeatId, BeatScript> = {
@@ -67,29 +108,23 @@ const BEAT_SCRIPTS: Record<BeatId, BeatScript> = {
   ch2_go_typhoon: (r) => r.scene('ch2_card'),
   ch2_ambush: ambush,
   ch2_shrimp: meetShrimp,
-  ch3_crossing: (r) => r.sceneThenFight('ch3_crossing', 'sogo_goons'),
-  ch3_boss: (r) => r.sceneThenFight('ch3_crow', 'sogo_boss'),
-  ch3_ending: ending,
+  ch2_lesson: lesson,
+  ch3_page: (r) => r.scene('ch3_page'),
+  ch3_rescue: rescue,
+  ch3_tiger: tigerFight,
+  ch3_fai: (r) => r.sceneThenFight('ch3_fai', 'mole_fai'),
+  ch3_truth: (r) => r.scene('ch3_truth'),
+  ch4_crossing: crossing,
+  ch4_boss: (r) => r.sceneThenFight('ch4_crow', 'sogo_boss'),
+  ch4_ending: ending,
   postgame: async () => false,
 };
-
-/** 收數佬 turn up after 魚蛋佬 refuses to pay; beating them wins the IOU. */
-async function debtFight(r: Run): Promise<void> {
-  if (!(await r.sceneThenFight('debt_collectors', 'substory_debt'))) return;
-  r.afterFight('substory_debt');
-  giveItem(r.rt.ctx, 'debt_iou');
-  r.rt.story.quests.advance('sub_debt', 'iou');
-  saveGame(r.rt, AUTOSAVE_TOAST);
-}
-
-function distXZ(a: { x: number; z: number }, b: { x: number; z: number }): number {
-  return Math.hypot(a.x - b.x, a.z - b.z);
-}
 
 export class Director {
   constructor(
     private readonly rt: Rt,
     private readonly npcs: Npcs,
+    private readonly companion: Companion,
     private readonly talkState: TalkState,
     /** Story state changed: resync NPCs and markers. */
     private readonly changed: () => void,
@@ -102,7 +137,7 @@ export class Director {
     return session.exclusive(async (alive) => {
       ctx.combat.setRandomEncountersEnabled(false);
       try {
-        await task(new Run(this.rt, alive, this.npcs));
+        await task(new Run(this.rt, alive, this.npcs, this.changed));
       } finally {
         if (alive()) this.settle();
       }
@@ -124,7 +159,9 @@ export class Director {
     const trigger = beatDef(story.beat).trigger;
     if (trigger.kind !== 'zone') return;
     const at = ctx.world.getLocation(trigger.at).position;
-    if (distXZ(ctx.entities.player.position, at) <= trigger.radius) void this.playBeat();
+    if (flat(ctx.entities.player.position, at) > trigger.radius) return;
+    this.companion.bring();
+    void this.playBeat();
   }
 
   talk(npc: string): void {
@@ -134,10 +171,27 @@ export class Director {
       void this.playBeat();
       return;
     }
-    void this.run(async (r) => {
-      const end = await r.talk(opt.id, npc, (e) => e === 'fight');
-      if (end === 'fight' && r.alive()) await debtFight(r);
-    });
+    void this.run((r) => this.sideTalk(r, opt.id, npc));
+  }
+
+  /** A side conversation and whatever it leads straight into. */
+  private async sideTalk(r: Run, id: DialogueId, npc: string): Promise<void> {
+    const end = await r.talk(id, npc, (e) => FROM_TALK.has(e));
+    if (end && r.alive()) await afterTalk(r, end, npc);
+  }
+
+  /** One of 阿樂's pictures, from where he wants it taken. */
+  photo(spot: PhotoSpot): void {
+    void this.run((r) => takePhoto(r, spot));
+  }
+
+  /** A stall keeper with something to say says it before selling anything. */
+  async vendor(r: Run, id: HotspotDef['id']): Promise<boolean> {
+    const npc = VENDOR_TALK[id];
+    const opt = npc && this.npcs.get(npc) ? talkOption(npc, this.talkState) : null;
+    if (!npc || opt?.kind !== 'dialogue') return false;
+    await this.sideTalk(r, opt.id, npc);
+    return true;
   }
 
   /** Play the current beat, then any 'auto' beats after it; autosave once the chain stops. */
@@ -157,11 +211,19 @@ export class Director {
   /** After a load: resume a saved fight, or an 'auto' beat that was interrupted. */
   resume(): Promise<void> {
     const { story } = this.rt;
-    if (story.pendingFight === 'substory_debt') return this.run(debtFight);
+    const side = sideFight(story.pendingFight);
+    if (side) return this.run(side);
     const def = beatDef(story.beat);
     if (story.pendingFight !== def.encounter) story.pendingFight = null;
     if (story.pendingFight || def.trigger.kind === 'auto') return this.playBeat();
     return Promise.resolve();
+  }
+
+  /** Styles the story has already taught (a save from before styles existed has none of them). */
+  regrant(): void {
+    const { ctx, story } = this.rt;
+    for (const b of BEATS.slice(0, beatIndex(story.beat))) if (b.style) ctx.combat.progress.unlockStyle(b.style);
+    if (story.quests.status('sub_hunggar') === 'completed') ctx.combat.progress.unlockStyle('hungGar');
   }
 
   chapterEnv(n: ChapterNo, transitionSec: number): void {
@@ -175,6 +237,7 @@ export class Director {
     const def = beatDef(done);
     for (const [k, v] of Object.entries(def.sets ?? {})) story.setFlag(k, v);
     for (const q of def.unlocks ?? []) story.quests.unlock(q);
+    if (def.style) ctx.combat.progress.unlockStyle(def.style);
     const next = nextBeat(done);
     if (!next) return;
     const nd = beatDef(next);

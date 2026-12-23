@@ -3,13 +3,14 @@ import type { GameModeId, MusicId, ZoneId } from '../../../core/types';
 /**
  * Pure music choice for a game mode. `null` means "keep whatever is playing"
  * (dialogue, cutscenes, heat actions, menus), so narrative overrides such as
- * playMusic('tension') survive until the next deciding mode change.
+ * playMusic('tension') survive until the next deciding mode change. `duel`: a
+ * one-on-one before the last boss, who keeps his own theme.
  */
-export function decideMusic(mode: GameModeId, zone: ZoneId | null, isBoss: boolean): MusicId | null {
+export function decideMusic(mode: GameModeId, zone: ZoneId | null, isBoss: boolean, duel = false): MusicId | null {
   switch (mode) {
     case 'title': return 'title';
     case 'freeRoam': return zone === 'typhoon' ? 'explore_harbour' : 'explore_night';
-    case 'combat': return isBoss ? 'combat_boss' : 'combat_street';
+    case 'combat': return isBoss ? (duel ? 'combat_duel' : 'combat_boss') : 'combat_street';
     case 'credits': return 'ending';
     case 'gameOver': return 'none';
     default: return null;

@@ -9,7 +9,7 @@ const TUTORIAL_FIGHT = 'prologue_alley';
 const HINTS: ReadonlyArray<readonly [InputAction, string]> = [
   ['lightAttack', '輕擊（連按出連擊）'],
   ['heavyAttack', '重擊'],
-  ['guard', '防守'],
+  ['guard', '防守（對方打埋嚟嗰下先撳：格擋反擊）'],
   ['dodge', '閃避'],
   ['interact', '拾起摺凳'],
   ['lockOn', '鎖定'],

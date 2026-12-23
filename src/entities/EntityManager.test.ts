@@ -27,6 +27,7 @@ function setup() {
   const state = { mode: 'freeRoam' as GameModeId };
   const ctx = {
     engine: { scene: new Scene() },
+    settings: { get: () => false },
     events: {
       on: (t: string, h: (p: unknown) => void) => (handlers.set(t, [...(handlers.get(t) ?? []), h]), () => {}),
       emit: (t: string, p: unknown) => handlers.get(t)?.forEach((h) => h(p)),

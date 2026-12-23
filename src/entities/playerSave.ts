@@ -1,5 +1,5 @@
 /**
- * The 'player' saveable: {position, yaw, hp}. Loading also revives: the
+ * The 'player' saveable: {position, yaw, hp, maxHp}. Loading also revives: the
  * game-over retry calls save.load() while the player lies in 'ko'.
  */
 import { Vector3 } from 'three';
@@ -10,6 +10,8 @@ interface PlayerSave {
   position: [number, number, number];
   yaw: number;
   hp: number;
+  /** Older saves lack it. */
+  maxHp?: number;
 }
 
 const ZERO = new Vector3();
@@ -37,10 +39,12 @@ export function playerSaveable(ctx: GameContext, player: Character): ISaveable {
   };
   return {
     saveKey: 'player',
-    serialize: (): PlayerSave => ({ position: player.body.position.toArray(), yaw: player.facing, hp: player.hp }),
+    serialize: (): PlayerSave => ({ position: player.body.position.toArray(), yaw: player.facing, hp: player.hp, maxHp: player.maxHp }),
     deserialize(data: unknown): void {
       if (!isPlayerSave(data)) return reset();
       foot.fromArray(data.position);
+      // Skills raise it later in the load; without this the saved HP would be clamped to the old maximum.
+      if (typeof data.maxHp === 'number' && data.maxHp > 0) player.maxHp = data.maxHp;
       revive(data.yaw, Math.max(1, data.hp));
     },
     reset,
