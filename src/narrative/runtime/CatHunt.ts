@@ -38,6 +38,8 @@ const SET_OFF = 3;
 const LOST = 24;
 const REPATH_SEC = 0.45;
 const SHOW_SEC = 3.5;
+/** The last steps home. */
+const HOMEWARD = CAT_HOME.clone().add(new Vector3(-1.5, 0, 0.7));
 
 type Part = 'away' | 'hiding' | 'following' | 'home';
 
@@ -103,7 +105,11 @@ export class CatHunt {
     if (!this.cat) {
       const at = part === 'hiding' ? spot(this.spot).at : part === 'home' ? CAT_HOME : ctx.entities.player.position;
       this.cat = ctx.entities.spawnCat(ID, GINGER, at, part === 'home' ? CAT_HOME_YAW : spot(this.spot).yaw);
-    } else if (part === 'home' && from === 'following') this.cat.go([CAT_HOME], 1.2);
+    } else if (part === 'home' && from === 'following') {
+      // The scene cuts to his patch of pavement: he strolls into it, however far behind he was.
+      this.cat.teleport(HOMEWARD, yawTo(HOMEWARD, CAT_HOME));
+      this.cat.go([CAT_HOME], 1.1);
+    }
     this.cat.pose = part === 'following' ? 'stand' : 'sit';
     this.changed();
   }

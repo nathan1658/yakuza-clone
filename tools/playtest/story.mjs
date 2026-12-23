@@ -165,8 +165,8 @@ for (;;) {
       song: document.querySelector('.yk-karaoke.is-on .yk-kara-lyric')?.textContent ?? '',
       done: side && g.narrative.getQuests().find((q) => q.id === side).status === 'completed',
       heat: s.heat ?? '',
-      // A scene that is playing without words.
-      scene: g.state.is('cutscene') && !document.querySelector('.yk-dialogue.is-on') ? s.log.findLast((l) => l[1] === 'cutscene:start')?.[2] ?? '' : '',
+      // A scene playing without words, once its first camera has settled.
+      scene: g.state.is('cutscene') && !document.querySelector('.yk-dialogue.is-on') ? s.log.findLast((l) => l[1] === 'cutscene:start' && window.__pt.now - l[0] > 2.4)?.[2] ?? '' : '',
       task: document.querySelector('.yk-task.is-on .yk-objective-text')?.textContent ?? '',
       table: [...document.querySelectorAll('.yk-dice.is-on, .yk-photo.is-on')].map((e) => `${e.className} ${e.dataset.phase ?? ''} ${e.querySelector('.yk-photo-title')?.textContent ?? ''}`).join(),
       at: g.entities.player.position.toArray().map(Math.round).join(),

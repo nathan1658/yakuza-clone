@@ -8,7 +8,7 @@ import { Group, Vector3, type Mesh, type Texture } from 'three';
 import { damp, TAU, turnTowards, wrapAngle, yawTo } from '../../core/math';
 import type { CatPose, GameTime, ICat } from '../../core/types';
 import { contactShadow } from '../rig/CharacterRig';
-import { buildCat, JOINT, type CatBone, type CatModel } from './catModel';
+import { buildCat, JOINT, TAIL_TIP, type CatBone, type CatModel } from './catModel';
 
 /** Side-view angle of a limb: 0 hangs down, positive swings back. */
 type Angle = number;
@@ -49,7 +49,7 @@ const STAND: Shape = {
 };
 const SIT: Shape = {
   y: 0.088, tilt: 0.6, arch: 0.1, neck: 0.1, head: 0, tuck: 0,
-  thigh: -1.75, shank: 1.2, hock: -1.35, tail: -0.55, curl: -0.12, wrap: 0.62,
+  thigh: -1.75, shank: 1.2, hock: -1.35, tail: -0.45, curl: -0.12, wrap: 0.62,
 };
 const POSES: Readonly<Record<CatPose, Shape>> = {
   stand: STAND,
@@ -64,6 +64,11 @@ const POSES: Readonly<Record<CatPose, Shape>> = {
     thigh: -1.3, shank: 1.35, hock: -1.35, tail: -0.35, curl: -0.04, wrap: 0.75,
   },
 };
+
+/** The tail's four lengths at rest: how long, how steep, and how far off the floor the far end of each has to stay. */
+const TAIL = ([[JOINT.tail0, JOINT.tail1, 0.022], [JOINT.tail1, JOINT.tail2, 0.02], [JOINT.tail2, JOINT.tail3, 0.019], [JOINT.tail3, TAIL_TIP, 0.013]] as const)
+  .map(([a, b, thick]) => ({ length: Math.hypot(b[0] - a[0], b[1] - a[1]), slope: Math.atan2(b[0] - a[0], a[1] - b[1]), thick }));
+const TAIL_BONES = ['tail0', 'tail1', 'tail2', 'tail3'] as const;
 
 /** Faster than this it stops walking and bounds. */
 const RUN_FROM = 1.9;
@@ -214,18 +219,29 @@ export class Cat implements ICat {
     this.rot('neck', chest * 0.55 - s.neck - this.look.pitch * 0.35, this.look.yaw * 0.45);
     const lick = this.pose === 'groom' && speed === 0 ? Math.max(0, Math.sin(this.t * 5)) * 0.16 : 0;
     this.rot('head', chest * 0.45 - s.head - this.look.pitch * 0.45 + lick, this.look.yaw * 0.55, this.look.yaw * -0.12);
-    this.tail(speed);
+    this.tail(back, speed);
     this.front(chest, speed, run, w);
     this.hind(back, speed, run, w);
   }
 
-  private tail(speed: number): void {
+  /** Down is down whatever the hips are doing, and where there is pavement it lies along it. */
+  private tail(back: number, speed: number): void {
     const s = this.now;
-    const base = this.model.bones.tail0;
     const sway = speed > 0 ? Math.sin(this.phase * TAU) * 0.12 : Math.sin(this.t * 1.3) * 0.1 + Math.sin(this.t * 0.47) * 0.12;
-    // The root undoes the tilt of the hips, so "down" means the ground.
-    base.rotation.set(s.tilt + s.tail, s.wrap * 0.6 + sway * 0.5, 0);
-    for (const [i, b] of (['tail1', 'tail2', 'tail3'] as const).entries()) this.rot(b, s.curl * (1 - i * 0.2), s.wrap + sway * (0.6 + i * 0.35));
+    const [up, aft] = [JOINT.tail0[0] - JOINT.pelvis[0], JOINT.pelvis[1] - JOINT.tail0[1]];
+    let height = this.model.bones.pelvis.position.y + up * Math.cos(back) - aft * Math.sin(back);
+    // Pitch in the world so far; the root bone starts from the tilt of the hips.
+    let was = -back;
+    let pitch = s.tail;
+    for (const [i, bone] of TAIL_BONES.entries()) {
+      const { length, slope, thick } = TAIL[i]!;
+      if (i > 0) pitch += s.curl * (1.2 - i * 0.2);
+      const lowest = Math.asin(Math.max(-1, Math.min(1, (thick - height) / length))) - slope;
+      pitch = Math.max(pitch, lowest);
+      height += Math.sin(pitch + slope) * length;
+      this.rot(bone, pitch - was, i === 0 ? s.wrap * 0.6 + sway * 0.5 : s.wrap + sway * (0.25 + i * 0.35));
+      was = pitch;
+    }
   }
 
   /** Two equal bones between the shoulder and the floor: they fold as far as the height says. */

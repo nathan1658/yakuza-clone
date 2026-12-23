@@ -26,6 +26,8 @@ export const JOINT = {
   arm: [0.205, 0.12], wrist: [0.105, 0.118],
   thigh: [0.215, -0.14], shank: [0.125, -0.105], hock: [0.066, -0.185],
 } as const;
+/** The very end of the tail (y, z). */
+export const TAIL_TIP = [0.252, -0.51] as const;
 const X = { arm: 0.047, leg: 0.052 } as const;
 
 const PARENT: Readonly<Record<CatBone, CatBone | null>> = {
@@ -170,17 +172,24 @@ class Builder {
     g.setAttribute('skinWeight', new Float32BufferAttribute(this.skW, 4));
     g.setIndex(this.idx);
     g.computeVertexNormals();
-    // Fur scatters: tipped towards the sky, the chin and the belly do not go black under a street lamp.
-    const n = g.getAttribute('normal');
-    const v = new Vector3();
-    for (let i = 0; i < n.count; i++) {
-      v.fromBufferAttribute(n, i);
-      v.y += 0.45;
-      v.normalize();
-      n.setXYZ(i, v.x, v.y, v.z);
-    }
     return g;
   }
+}
+
+/**
+ * Fur scatters: tipped towards the sky, the chin and the belly do not go
+ * black under a street lamp. After the skinning, or a folded leg would carry
+ * its patch of sky round with it.
+ */
+function furry(m: MeshStandardMaterial): MeshStandardMaterial {
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <skinnormal_vertex>',
+      '#include <skinnormal_vertex>\nobjectNormal = normalize(objectNormal + vec3(0.0, 0.45, 0.0));',
+    );
+  };
+  m.customProgramCacheKey = () => 'cat-fur';
+  return m;
 }
 
 /** Catmull-Rom between rings, so a dozen of them make a smooth back. */
@@ -263,9 +272,10 @@ function geometry(coat: Coat): BufferGeometry {
     const wrist: CatBone = `wrist${side}`;
     const sock = (p: V3, hex: number): number => mix(hex, coat.pale, step(0.085, 0.055, p[1]) * (bib > 0.3 ? 1 : 0));
     b.tube([
-      { c: [s * 0.03, 0.243, 0.1], w: 0.012, d: 0.02, skin: [['chest', 0.8], [arm, 0.2]] },
-      { c: [s * 0.043, 0.212, 0.112], w: 0.025, d: 0.036, skin: [['chest', 0.35], [arm, 0.65]] },
-      { c: [s * 0.048, 0.175, 0.12], w: 0.025, d: 0.032, skin: [[arm, 1]] },
+      // Wholly the leg's own from the top: rings shared with the chest crumple when it folds.
+      { c: [s * 0.03, 0.246, 0.106], w: 0.012, d: 0.018, skin: [[arm, 1]] },
+      { c: [s * 0.04, 0.216, 0.113], w: 0.026, d: 0.036, skin: [[arm, 1]] },
+      { c: [s * 0.045, 0.172, 0.119], w: 0.025, d: 0.032, skin: [[arm, 1]] },
       { c: [s * 0.047, 0.115, 0.118], w: 0.0195, d: 0.022, skin: [[arm, 0.6], [wrist, 0.4]] },
       { c: [s * 0.047, 0.06, 0.12], w: 0.018, d: 0.019, skin: [[wrist, 1]] },
       { c: [s * 0.047, 0.026, 0.126], w: 0.02, d: 0.022, skin: [[wrist, 1]] },
@@ -274,9 +284,9 @@ function geometry(coat: Coat): BufferGeometry {
     ], 10, (p) => sock(p, barred(coat.fur, Math.sin(p[1] * 130) * 0.5 + 0.5, step(0.07, 0.11, p[1]))));
     const [thigh, shank, hock] = [`thigh${side}`, `shank${side}`, `hock${side}`] as [CatBone, CatBone, CatBone];
     b.tube([
-      { c: [s * 0.032, 0.262, -0.15], w: 0.014, d: 0.03, skin: [['pelvis', 0.85], [thigh, 0.15]] },
-      { c: [s * 0.046, 0.228, -0.142], w: 0.032, d: 0.058, skin: [['pelvis', 0.4], [thigh, 0.6]] },
-      { c: [s * 0.055, 0.185, -0.13], w: 0.034, d: 0.057, skin: [[thigh, 1]] },
+      { c: [s * 0.036, 0.262, -0.146], w: 0.014, d: 0.03, skin: [[thigh, 1]] },
+      { c: [s * 0.047, 0.232, -0.142], w: 0.034, d: 0.057, skin: [[thigh, 1]] },
+      { c: [s * 0.055, 0.186, -0.13], w: 0.036, d: 0.057, skin: [[thigh, 1]] },
       { c: [s * 0.056, 0.13, -0.118], w: 0.027, d: 0.036, skin: [[thigh, 0.6], [shank, 0.4]] },
       { c: [s * 0.054, 0.093, -0.15], w: 0.02, d: 0.024, skin: [[shank, 1]] },
       { c: [s * 0.052, 0.062, -0.182], w: 0.0165, d: 0.0175, skin: [[shank, 0.4], [hock, 0.6]] },
@@ -353,7 +363,7 @@ export function buildCat(coatIndex: number, env: Texture | null): CatModel {
   const coat = COATS[n]!;
   let g = geometries.get(n);
   if (!g) geometries.set(n, (g = geometry(coat)));
-  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.78, envMap: env, envMapIntensity: 0.7 });
+  const material = furry(new MeshStandardMaterial({ vertexColors: true, roughness: 0.78, envMap: env, envMapIntensity: 0.7 }));
   const mesh = new SkinnedMesh(g, material);
   mesh.name = 'cat';
   const bones = {} as Record<CatBone, Bone>;
