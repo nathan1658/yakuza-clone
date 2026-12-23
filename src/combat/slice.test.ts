@@ -141,7 +141,7 @@ function harness(props: PropSpawn[] = []) {
     events, state, engine,
     debug: { enabled: false, god: false },
     settings: { get: () => 'normal' }, save: { register() {} },
-    input: { getMoveVector: () => ({ x: 0, y: 0 }), getLabel: () => 'J' },
+    input: { getMoveVector: () => ({ x: 0, y: 0 }), getLabel: () => 'J', rumble: () => {} },
     physics: {
       createStaticBox() {
         const c = { groups: 0, setCollisionGroups(g: number) { c.groups = g; } };
@@ -348,6 +348,17 @@ describe('losing', () => {
     expect(h.engine.timeScale).toBe(1);
     await expect(done).resolves.toEqual({ encounterId: 'prologue_alley', victory: false, moneyEarned: 0 });
     expect(h.combat.inCombat).toBe(false);
+  });
+
+  it('goes easier on a player who keeps losing the same fight, until he wins it', () => {
+    const h = harness();
+    const lose = () => h.ctx.events.emit('combat:end', { encounterId: 'prologue_alley', victory: false, moneyEarned: 0 });
+    lose();
+    lose();
+    h.combat.startEncounter('prologue_alley');
+    expect(h.combat.mercy).toBeCloseTo(0.7);
+    h.ctx.events.emit('combat:end', { encounterId: 'prologue_alley', victory: true, moneyEarned: 0 });
+    expect(h.combat.mercy).toBe(1);
   });
 
   it('never hurts the player in god mode', () => {

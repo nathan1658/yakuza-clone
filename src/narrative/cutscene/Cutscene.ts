@@ -11,7 +11,7 @@ import { isLow, runDialogue } from '../dialogue/DialogueManager';
 import type { Rt } from '../runtime/Env';
 import { NAME_CARDS, type CardId } from '../scripts/fights';
 import { DIALOGUES, type DialogueId } from '../scripts/index';
-import { closeUp, holdOf, lookDown, lowAngle, overShoulder } from './shots';
+import { closeUp, holdOf, lookDown, lowAngle, overShoulder, single } from './shots';
 
 export class SceneAborted extends Error {}
 
@@ -46,6 +46,8 @@ interface Staged {
 
 /** How long a per-line camera takes to settle (it then holds). */
 const LINE_SHOT_SEC = 4;
+/** Two people further apart than this don't fit one over-the-shoulder: the far one is a speck. */
+const SINGLE_FROM = 4;
 
 export class Kit {
   faded = false;
@@ -235,13 +237,15 @@ export class Kit {
 /**
  * The speaker over the listener's shoulder; the side flips with the pair so
  * the axis holds. Someone on the ground is looked down on, and whoever talks
- * down to them is seen from below. Talking to nobody: a close-up.
+ * down to them is seen from below. Talking to nobody: a close-up; across a
+ * street: the speaker alone.
  */
 function lineShot(speaker: ICharacter, listener: ICharacter | null): CameraShot {
   if (!listener || listener === speaker) return closeUp(speaker.position, speaker.facing, LINE_SHOT_SEC);
   const side = speaker.id < listener.id ? 1 : -1;
   if (isLow(speaker)) return lookDown(listener.position, speaker.position, side, LINE_SHOT_SEC);
   if (isLow(listener)) return lowAngle(speaker.position, speaker.facing, LINE_SHOT_SEC);
+  if (listener.position.distanceTo(speaker.position) > SINGLE_FROM) return single(speaker.position, listener.position, side, LINE_SHOT_SEC);
   return overShoulder(listener.position, speaker.position, side, LINE_SHOT_SEC);
 }
 

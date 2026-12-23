@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Accessory, BottomStyle, CharacterAppearance, HairStyle, TopStyle } from '../../core/types';
 import { BONES } from '../rig/skeleton';
-import { buildCharacterGeometry } from './build';
+import { acquireLook, buildCharacterGeometry, releaseLook } from './build';
 import { PRESETS, randomLook } from './presets';
 
 const HAIR: HairStyle[] = ['long', 'short', 'slick', 'bald', 'spiky', 'perm', 'bun', 'crew'];
@@ -35,16 +35,33 @@ function check(a: CharacterAppearance): void {
   const pos = g.getAttribute('position');
   let top = -Infinity;
   let bottom = Infinity;
+  let broken = 0;
   for (let i = 0; i < n; i++) {
-    expect(Number.isFinite(pos.getX(i) + pos.getY(i) + pos.getZ(i))).toBe(true);
+    if (!Number.isFinite(pos.getX(i) + pos.getY(i) + pos.getZ(i))) broken++;
     top = Math.max(top, pos.getY(i));
     bottom = Math.min(bottom, pos.getY(i));
   }
+  expect(broken).toBe(0);
   expect(bottom).toBeGreaterThan(-0.02);
   expect(bottom).toBeLessThan(0.03);
   expect(top).toBeGreaterThan(p.H * 0.95);
   expect(top).toBeLessThan(p.H * 1.12);
 }
+
+describe('shared looks', () => {
+  it('gives everyone in the same clothes one mesh, and frees it with the last of them', () => {
+    const look = { ...PRESETS.debtor, detail: 0.6 };
+    const a = acquireLook(look).geometry;
+    expect(acquireLook(look).geometry).toBe(a);
+    let freed = 0;
+    a.addEventListener('dispose', () => freed++);
+    releaseLook(look);
+    expect(freed).toBe(0);
+    releaseLook(look);
+    expect(freed).toBe(1);
+    expect(acquireLook(look).geometry).toBe(a);
+  });
+});
 
 describe('look', () => {
   it('builds every preset', () => {

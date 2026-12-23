@@ -114,7 +114,7 @@ export interface ModePayloads {
   cutscene: { cutsceneId: string };
   combat: { encounterId: string };
   heatAction: { actionId: string; targetId: string };
-  menu: { tab?: 'inventory' | 'quests' | 'system' };
+  menu: { tab?: PauseTabId };
   shop: { shopId: ShopId };
   gameOver: undefined;
   credits: undefined;
@@ -220,6 +220,7 @@ export type InputAction =
   | 'menuUp' | 'menuDown' | 'menuLeft' | 'menuRight'
   | 'choice1' | 'choice2' | 'choice3' | 'choice4'
   | 'style1' | 'style2' | 'style3' | 'styleNext' | 'map'
+  | 'tabPrev' | 'tabNext'
   | 'debug';
 
 export interface IInputManager {
@@ -1283,7 +1284,8 @@ export interface IUIManager {
   /** Big chapter card, e.g. ('第一章', '波斯富街'). */
   showChapterTitle(chapter: string, title: string, subtitleEn?: string): Promise<void>;
   showHeatActionName(nameZh: string, nameEn: string): void;
-  showBossBar(name: string, title: string): void;
+  /** `phases` = pips on the bar (default 1: none). */
+  showBossBar(name: string, title: string, phases?: number): void;
   hideBossBar(): void;
   /** QTE prompt; resolves true on success. Handles its own input. */
   runQTE(keys: InputAction[], windowSec: number): Promise<boolean>;

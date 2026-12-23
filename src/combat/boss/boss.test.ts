@@ -219,7 +219,7 @@ function harness() {
     // God mode: the player takes the blows but never goes down, so every run is a full fight.
     debug: { enabled: false, god: true },
     settings: { get: () => 'normal' }, save: { register() {} },
-    input: { getMoveVector: () => ({ x: 0, y: 0 }), getLabel: () => 'J' },
+    input: { getMoveVector: () => ({ x: 0, y: 0 }), getLabel: () => 'J', rumble: () => {} },
     physics: {
       createStaticBox: () => ({ groups: 0, setCollisionGroups() {} }),
       world: { removeCollider() {} },

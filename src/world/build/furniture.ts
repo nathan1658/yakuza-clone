@@ -115,6 +115,15 @@ const MAKERS: Readonly<Record<FurnitureKind, Maker>> = {
     k.box(k.glow, hex, 0, 1.6, 7.56, 7.62, 0.15, 0.3, 6, true);
     k.light(0, 7.3, 1.6, hex, 160);
   },
+  wallLamp(k) {
+    // Conduit up the wall, a tin shade on a bracket, one tube under it.
+    k.box(k.flat, 0x4a4e52, 0, -0.04, 0, 4.4, 0.03, 0.03);
+    k.box(k.flat, 0x3a3d40, 0, -0.02, 1.1, 1.35, 0.1, 0.05);
+    k.box(k.flat, 0x34363a, 0, 0.3, 4.36, 4.42, 0.025, 0.36);
+    k.box(k.flat, 0x5a6064, 0, 0.62, 4.3, 4.4, 0.5, 0.14);
+    k.box(k.glow, 0xffe2b0, 0, 0.62, 4.25, 4.3, 0.46, 0.05, 5, true);
+    k.light(0, 3.7, 1.9, 0xffd8a0, 17);
+  },
   signalPole(k) {
     k.cyl(0x4a4c50, 0, 0, 0, 3.6, 0.07, 8);
     // Black and white bands, as Hong Kong paints them.

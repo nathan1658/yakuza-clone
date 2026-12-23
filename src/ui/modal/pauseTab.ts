@@ -12,6 +12,10 @@ export interface PauseTabEnv {
   /** Rebuild the current tab, keeping the cursor (after using an item...). */
   refresh(): void;
   close(): void;
+  /** Put the cursor on row `index` (tabs with columns). */
+  select(index: number): void;
+  /** The map marker the HUD is told to point at. */
+  readonly pin: { id: string | null };
   showControls(): void;
 }
 

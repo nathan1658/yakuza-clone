@@ -27,7 +27,7 @@ import { createSkyline } from './build/skyline';
 import { buildOverhead } from './build/tram';
 import { COLLIDERS } from './data/colliders';
 import { HARBOUR_SIGNS } from './data/harbour';
-import { BOUNDS } from './data/layout';
+import { BOUNDS, SOGO } from './data/layout';
 import { HOTSPOTS, LOCATIONS } from './data/locations';
 import { MINIMAP } from './data/minimap';
 import { PEDESTRIAN_PATHS } from './data/paths';
@@ -47,7 +47,7 @@ import { createVideoScreen, SCREEN_LIGHT } from './fx/videoScreen';
 import type { VideoScreen } from './fx/videoScreen';
 import { WeatherState } from './fx/weather';
 import { Batcher } from './rendering/Batcher';
-import { LightRig } from './rendering/LightRig';
+import { LightRig, type LightSource } from './rendering/LightRig';
 import { BATCH_STYLES, createMaterials } from './rendering/materials';
 import { PostProcessing } from './rendering/PostProcessing';
 import { Reflection } from './rendering/Reflection';
@@ -63,6 +63,9 @@ const FOCUS_AHEAD = 9;
 
 /** A macrotask break so the loading screen can paint between build stages. */
 const yieldFrame = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** What spills out of Sogo's doors and windows on to the plaza: the arena's key light. */
+const CANOPY_LIGHTS: readonly LightSource[] = [70, 85, 100].map((x) => ({ x, y: 4.6, z: SOGO.centre.z0 - 7, color: 0xffeed4, intensity: 110 }));
 
 /**
  * Causeway Bay, 1990s: streets, buildings, furniture, lights, weather and
@@ -143,7 +146,7 @@ export class World implements IWorld, GameSystem {
     sources.push(...signs.lights);
     this.screen = createVideoScreen(batch);
     this.root.add(this.screen.mesh);
-    sources.push(SCREEN_LIGHT);
+    sources.push(SCREEN_LIGHT, ...CANOPY_LIGHTS);
 
     await this.stage(0.65, '開霓虹');
     this.lights = new LightRig(sources, this.uniforms);
@@ -198,6 +201,8 @@ export class World implements IWorld, GameSystem {
     this.focus.copy(camera.position).addScaledVector(this.forward, FOCUS_AHEAD);
     this.focus.y = 0;
     this.lights?.update(this.focus, time.realDt);
+    const mode = this.ctx.state.mode;
+    this.lights?.followCamera(camera, mode === 'cutscene' || mode === 'dialogue' || mode === 'title', time.realDt);
   }
 
   getLocation(id: LocationId): WorldLocation {

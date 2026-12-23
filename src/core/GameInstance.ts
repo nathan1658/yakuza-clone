@@ -59,7 +59,8 @@ export class GameInstance {
     ctx.ui = new UIManager(ctx, this.uiRoot);
     ctx.cameraRig = new CameraRig(ctx);
     ctx.world = new World(ctx);
-    ctx.entities = new EntityManager(ctx);
+    const entities = new EntityManager(ctx);
+    ctx.entities = entities;
     ctx.inventory = new Inventory(ctx);
     ctx.combat = new CombatSystem(ctx);
     ctx.narrative = new Narrative(ctx);
@@ -80,6 +81,8 @@ export class GameInstance {
       ctx.ui.showLoading(i / initOrder.length, s.name);
       await s.init();
     }
+    ctx.ui.showLoading(1, '召集人馬');
+    await entities.warmUp();
     for (const s of updateOrder) engine.addSystem(s);
 
     this.wireAppFlow();

@@ -204,7 +204,7 @@ export class EncounterDirector {
     for (const e of enc.enemies) {
       const f = fighterOf(e);
       if (!f.boss || f.phase > 0) continue;
-      ctx.ui.showBossBar(f.boss.name, f.boss.title);
+      ctx.ui.showBossBar(f.boss.name, f.boss.title, f.boss.phases.length);
       if (f.boss.phases.some((p) => Number.isFinite(p.flipCooldown))) {
         DaiPaiDongTables.of(this.hub)?.spawn(enc.center, ctx.entities.player.position);
       }

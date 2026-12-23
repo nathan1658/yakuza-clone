@@ -89,18 +89,22 @@ const right = (yaw: number) => new Vector3(-Math.cos(yaw), 0, Math.sin(yaw));
 const forward = (yaw: number) => new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
 
 describe('CameraRig modes', () => {
-  it('title: slowly orbits the Sogo crossing, looking slightly up', () => {
+  it('title: drifts round the hero, cutting between shots, and never loses him for long', () => {
     const s = setup();
     s.setState('title');
     expect(s.rig.mode).toBe('orbitShowcase');
     s.frame();
-    const p0 = s.camera.position.clone();
-    s.run(2);
-    const p = s.camera.position;
-    expect(Math.hypot(p.x - SOGO.x, p.z - SOGO.z)).toBeCloseTo(34, 5);
-    expect(p.y).toBeCloseTo(11, 5);
-    expect(p.distanceTo(p0)).toBeCloseTo(34 * 0.06 * 2, 1);
-    expect(s.camera.getWorldDirection(new Vector3()).y).toBeGreaterThan(0);
+    const last = s.camera.position.clone();
+    let cuts = 0;
+    for (let i = 0; i < 40 * 10; i++) {
+      s.run(0.1);
+      const p = s.camera.position;
+      if (p.distanceTo(last) > 1) cuts++;
+      expect(Math.hypot(p.x - SOGO.x, p.z - SOGO.z)).toBeLessThan(12);
+      expect(p.y).toBeGreaterThan(0.4);
+      last.copy(p);
+    }
+    expect(cuts).toBeGreaterThanOrEqual(3);
     expect(s.getLocation).toHaveBeenCalledTimes(1);
   });
 
@@ -222,6 +226,20 @@ describe('CameraRig modes', () => {
     expect(s.camera.fov).toBeCloseTo(45, 1);
     const bHead = npc.position.clone().add(new Vector3(0, 1.6, 0));
     expect(Math.abs(s.ndcX(bHead))).toBeLessThan(0.3);
+  });
+
+  it('dialogue across a street goes in close on the speaker instead', () => {
+    const s = inFreeRoam(0);
+    const npc = new Object3D();
+    npc.position.set(0, 0, 9);
+    s.scene.add(npc);
+    s.rig.setDialogueFraming(s.player, npc);
+    s.setState('dialogue');
+    s.run(3);
+    const head = npc.position.clone().add(new Vector3(0, 1.6, 0));
+    expect(s.camera.position.distanceTo(head)).toBeLessThan(3);
+    expect(s.camera.position.z).toBeLessThan(9); // on the listener's side: we see his face
+    expect(Math.abs(s.ndcX(head))).toBeLessThan(0.35);
   });
 
   it('menu, shop and game over freeze the camera (including shake)', () => {

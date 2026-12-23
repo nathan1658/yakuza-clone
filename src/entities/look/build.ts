@@ -27,6 +27,23 @@ export interface BuiltLook {
 /** Styles with volume on top get flattened to short hair under a cap. */
 const UNDER_CAP: ReadonlySet<HairStyle> = new Set<HairStyle>(['spiky', 'perm', 'bun', 'slick']);
 
+/** Built meshes by look. Everyone in the same clothes shares one: building it takes a tenth of a second. */
+const built = new WeakMap<Look, BuiltLook & { users: number }>();
+
+/** The shared mesh of `look`; give it back with `releaseLook`. */
+export function acquireLook(look: Look): BuiltLook {
+  let b = built.get(look);
+  if (!b) built.set(look, (b = { ...buildCharacterGeometry(look), users: 0 }));
+  b.users++;
+  return b;
+}
+
+/** The last one out frees the GPU copy; the next to wear it uploads it again. */
+export function releaseLook(look: Look): void {
+  const b = built.get(look);
+  if (b && --b.users <= 0) b.geometry.dispose();
+}
+
 export function buildCharacterGeometry(look: Look): BuiltLook {
   const p = proportions(look);
   const b = new MeshBuilder(p, look.detail);

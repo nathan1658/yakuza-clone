@@ -21,7 +21,9 @@ export class RenderFx {
   update(heatAction: boolean, bulletTime: boolean): void {
     const p = this.ctx.entities.player;
     const ratio = p.maxHp > 0 ? p.hp / p.maxHp : 1;
-    const low = p.isAlive() && ratio < LOW_HEALTH ? 1 - ratio / LOW_HEALTH : 0;
+    // A scene has its own drama; the bleeding edge is for when he can still be hit.
+    const live = !this.ctx.state.is('cutscene', 'dialogue', 'credits', 'title');
+    const low = live && p.isAlive() && ratio < LOW_HEALTH ? 1 - ratio / LOW_HEALTH : 0;
     this.level('lowHealth', Math.round(low * 20) / 20);
     this.level('heat', heatAction ? 1 : 0);
     this.level('bulletTime', bulletTime ? 1 : 0);

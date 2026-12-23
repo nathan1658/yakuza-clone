@@ -5,6 +5,7 @@ import { MenuList, menuRow, type MenuItem } from '../MenuList';
 import { el, play, toggle } from '../dom';
 import { formatPlayTime } from '../logic/format';
 import type { ControlsOverlay } from './ControlsOverlay';
+import type { SettingsOverlay } from './SettingsOverlay';
 
 type Choice = 'new' | 'continue';
 
@@ -20,6 +21,7 @@ export class TitleScreen implements Modal {
     private readonly host: Host,
     private readonly parent: HTMLElement,
     private readonly controls: ControlsOverlay,
+    private readonly settings: SettingsOverlay,
   ) {
     this.menu = new MenuList(host.ctx.audio);
   }
@@ -48,6 +50,7 @@ export class TitleScreen implements Modal {
     return [
       { el: menuRow(list, '開始新遊戲', 'NEW GAME'), enabled: true, activate: () => this.pick('new') },
       { el: menuRow(list, '繼續遊戲', 'CONTINUE', saved), enabled: hasSave, activate: () => this.pick('continue') },
+      { el: menuRow(list, '設定', 'SETTINGS'), enabled: true, activate: () => this.settings.open() },
       { el: menuRow(list, '操作說明', 'CONTROLS'), enabled: true, activate: () => void this.controls.open() },
     ];
   }

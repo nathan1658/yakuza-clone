@@ -39,6 +39,8 @@ export const BINDINGS: Readonly<Record<InputAction, readonly string[]>> = {
   style3: ['Digit3'],
   styleNext: ['KeyC'],
   map: ['KeyM'],
+  tabPrev: ['KeyQ'],
+  tabNext: ['Tab'],
   debug: ['F3'],
 };
 
@@ -64,8 +66,10 @@ export const PAD_BINDINGS: Readonly<Partial<Record<InputAction, readonly string[
   style3: ['Pad15'],
   menuUp: ['Pad12', 'PadUp'],
   menuDown: ['Pad13', 'PadDown'],
-  menuLeft: ['Pad14', 'PadLeft', 'Pad4'],
-  menuRight: ['Pad15', 'PadRight', 'Pad5'],
+  menuLeft: ['Pad14', 'PadLeft'],
+  menuRight: ['Pad15', 'PadRight'],
+  tabPrev: ['Pad4'],
+  tabNext: ['Pad5'],
 };
 
 const SOURCE_LABELS: Readonly<Record<string, string>> = {

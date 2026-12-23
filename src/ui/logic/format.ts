@@ -16,3 +16,11 @@ export function formatPlayTime(sec: number): string {
   const pad = (v: number) => String(v).padStart(2, '0');
   return `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
 }
+
+/** A fight's length: 83.4 → '1:23.4'. */
+export function formatFightTime(sec: number): string {
+  const tenths = Math.max(0, Math.round(sec * 10));
+  const m = Math.floor(tenths / 600);
+  const s = ((tenths % 600) / 10).toFixed(1).padStart(4, '0');
+  return `${m}:${s}`;
+}

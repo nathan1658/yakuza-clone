@@ -20,7 +20,7 @@ import { LockOn } from './LockOn';
 import { Motor } from './Motor';
 import { RandomEncounters } from './RandomEncounters';
 import { RenderFx } from './RenderFx';
-import { AttackTokens } from './rules';
+import { AttackTokens, mercyFor } from './rules';
 import { HEAT, MAX_ATTACK_TOKENS } from './tables';
 import { TimeFx } from './TimeFx';
 import { ImpactVfx } from './vfx/ImpactVfx';
@@ -29,6 +29,7 @@ import { MOVES } from './moves';
 import type { Fighter } from './Fighter';
 import { FightLog } from './FightLog';
 import { Progression } from './Progression';
+import { wireRumble } from './Rumble';
 import { StyleBook } from './StyleBook';
 import { STYLES } from './styles';
 import { DIFFICULTY, type DifficultyDef } from './tables';
@@ -64,6 +65,8 @@ export class CombatSystem implements ICombatSystem, GameSystem, CombatHub {
   private auraTimer = 0;
   private deathPending = false;
   private deathSent = false;
+  /** Times each fight has been lost since it was last won: it eases off a little each time. */
+  private readonly losses = new Map<EncounterId, number>();
   private readonly unsubs: (() => void)[] = [];
 
   constructor(readonly ctx: GameContext) {}
@@ -96,9 +99,17 @@ export class CombatSystem implements ICombatSystem, GameSystem, CombatHub {
         else if (from === 'gameOver') this.resetPlayer();
       }),
       ev.on('game:loaded', () => this.restart()),
-      ev.on('game:newGame', () => this.restart()),
+      ev.on('game:newGame', () => {
+        this.restart();
+        this.losses.clear();
+      }),
+      ev.on('combat:end', ({ encounterId, victory }) => {
+        if (victory) this.losses.delete(encounterId);
+        else this.losses.set(encounterId, (this.losses.get(encounterId) ?? 0) + 1);
+      }),
       ev.on('exp:changed', () => this.tuneHeat()),
       ev.on('combat:ko', ({ characterId, byId }) => this.payout(characterId, byId)),
+      ...wireRumble(this.ctx),
     );
   }
 
@@ -140,6 +151,11 @@ export class CombatSystem implements ICombatSystem, GameSystem, CombatHub {
 
   get difficulty(): DifficultyDef {
     return DIFFICULTY[this.ctx.settings.get('difficulty')];
+  }
+
+  get mercy(): number {
+    const id = this.director.encounterId;
+    return mercyFor(id ? this.losses.get(id) ?? 0 : 0, this.ctx.settings.get('difficulty'));
   }
 
   // -------------------------------------------------------------------------

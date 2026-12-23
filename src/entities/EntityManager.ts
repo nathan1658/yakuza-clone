@@ -4,12 +4,12 @@
  */
 import { Vector3 } from 'three';
 import {
-  FIXED_DT, type CharacterRole, type CharacterSpawnDef, type CombatState, type CombatStats, type Faction,
+  FIXED_DT, type AppearancePreset, type CharacterRole, type CharacterSpawnDef, type CombatState, type CombatStats, type Faction,
   type GameContext, type GameSystem, type GameTime, type ICharacter, type IEntityManager, type WeatherKind,
 } from '../core/types';
 import { Character, type FrameClock } from './Character';
 import { IdleBrain } from './IdleBrain';
-import { resolveLook } from './look/build';
+import { acquireLook, resolveLook } from './look/build';
 import { separation } from './motion';
 import { Pedestrians } from './pedestrians/Pedestrians';
 import { PlayerController } from './PlayerController';
@@ -36,6 +36,9 @@ function matches(c: ICharacter, f: Filter | undefined): boolean {
   return !f || ((!f.role || c.role === f.role) && (!f.faction || c.faction === f.faction) && (f.alive === undefined || c.isAlive() === f.alive));
 }
 
+/** 東星's rank and file: the looks random and story fights draw from. */
+const REGULARS: readonly AppearancePreset[] = ['tsGoonA', 'tsGoonB', 'tsGoonC', 'tsGoonD', 'tsKnife', 'tsBruiser', 'tsLieutenant'];
+
 export class EntityManager implements IEntityManager, GameSystem {
   readonly name = 'entities';
   playerInputEnabled = true;
@@ -57,6 +60,14 @@ export class EntityManager implements IEntityManager, GameSystem {
   get player(): ICharacter {
     if (!this.hero) throw new Error('[entities] player accessed before EntityManager.init()');
     return this.hero;
+  }
+
+  /** Builds the faces that turn up in packs now, behind the loading screen: a fight must not open on a hitch. */
+  async warmUp(): Promise<void> {
+    for (const preset of REGULARS) {
+      acquireLook(resolveLook(preset));
+      await new Promise((next) => setTimeout(next));
+    }
   }
 
   init(): void {

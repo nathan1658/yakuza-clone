@@ -28,6 +28,14 @@ function install() {
   e.stop();
   const draw = e.render.bind(e);
   let ms = performance.now();
+  // CSS and WAAPI animations run on the wall clock, which has nothing to do with
+  // our time: hold them all and move them on by hand.
+  const age = (dms) => {
+    for (const a of document.getAnimations()) {
+      if (a.playState !== 'paused') a.pause();
+      a.currentTime = Number(a.currentTime ?? 0) + dms;
+    }
+  };
   const pt = {
     g,
     drawNext: false,
@@ -39,6 +47,7 @@ function install() {
       for (let i = 0; i < n; i++) {
         ms += 1000 / fps;
         pt.now += 1 / fps;
+        age(1000 / fps);
         if (pt.bot && pt.bot(1 / fps) === true) return i;
         e.frame(ms);
         // Screen effects fade when drawn; nothing is, so let them age here.

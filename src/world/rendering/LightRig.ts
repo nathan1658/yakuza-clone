@@ -23,6 +23,9 @@ const SHADOW_DISTANCE = 60;
 /** From the shadow focus towards the light: high and a little south-west, so kerbs and stalls throw short shadows. */
 const LIGHT_DIR = new Vector3(-0.3, 1, 0.35).normalize();
 
+/** The camera's own soft key, up and to its right: whoever it is looking at reads against a dark street. */
+const KEY = { color: 0xffe6cc, range: 11, decay: 1.4, roam: 5, close: 11, right: 1.7, up: 1.1, damp: 3 } as const;
+
 interface Slot {
   readonly light: PointLight;
   source: number;
@@ -40,6 +43,7 @@ interface Slot {
 export class LightRig {
   private readonly hemi = new HemisphereLight(0x3a4070, 0x1a1210, 4);
   private readonly sun = new DirectionalLight(0x8a9cff, 0.8);
+  private readonly key = new PointLight(KEY.color, KEY.roam, KEY.range, KEY.decay);
   private readonly slots: Slot[] = [];
   private readonly best = new Int32Array(POINT_LIGHTS);
   private readonly bestScore = new Float32Array(POINT_LIGHTS);
@@ -77,12 +81,24 @@ export class LightRig {
   }
 
   attach(parent: Object3D): void {
-    parent.add(this.hemi, this.sun, this.sun.target);
+    parent.add(this.hemi, this.sun, this.sun.target, this.key);
     for (const s of this.slots) parent.add(s.light);
     // Every light also shines in the planar reflection (layer 1).
     this.hemi.layers.enable(1);
     this.sun.layers.enable(1);
+    this.key.layers.enable(1);
     for (const s of this.slots) s.light.layers.enable(1);
+  }
+
+  /** `close`: a conversation or a scene, where the faces matter most. */
+  followCamera(camera: Object3D, close: boolean, realDt: number): void {
+    const e = camera.matrixWorld.elements;
+    this.key.position.set(
+      camera.position.x + e[0] * KEY.right + e[4] * KEY.up,
+      camera.position.y + e[1] * KEY.right + e[5] * KEY.up,
+      camera.position.z + e[2] * KEY.right + e[6] * KEY.up,
+    );
+    this.key.intensity += ((close ? KEY.close : KEY.roam) - this.key.intensity) * Math.min(1, KEY.damp * realDt);
   }
 
   /** `focus`: the player (or camera) on the ground; `realDt` keeps fades smooth in slow motion. */

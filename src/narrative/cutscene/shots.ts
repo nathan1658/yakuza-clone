@@ -35,6 +35,15 @@ export function overShoulder(a: Vector3, b: Vector3, side: 1 | -1, duration: num
   return { position: shoulderSpot(a, b, side), lookAt: new Vector3(b.x, b.y + HEAD - 0.1, b.z), fov: 45, duration };
 }
 
+/** `who` alone from the waist up, talking to someone across the street at `to`; the camera stands on that side, drifting in. */
+export function single(who: Vector3, to: Vector3, side: 1 | -1, duration: number): CameraShot {
+  const dir = flatDir(who, to);
+  const at = (d: number) => who.clone().addScaledVector(dir, d).addScaledVector(rightOf(dir), 0.5 * -side).setY(who.y + HEAD - 0.05);
+  // Off-centre, with the empty side in front of the face.
+  const lookAt = who.clone().addScaledVector(rightOf(dir), 0.22 * side).setY(who.y + CHEST + 0.05);
+  return { position: at(2.5), toPosition: at(2.2), lookAt, fov: 42, duration, ease: 'linear' };
+}
+
 /** Over standing `a`'s shoulder (side 1 = right), looking down at `b` lying on the ground. */
 export function lookDown(a: Vector3, b: Vector3, side: 1 | -1, duration: number): CameraShot {
   const dir = flatDir(a, b);

@@ -21,6 +21,10 @@ export class Subtitle {
     toggle(this.root, 'is-on', true);
     play(this.root, [{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
     this.cancel();
-    this.cancel = this.clock.schedule(durationSec, () => toggle(this.root, 'is-on', false));
+    this.cancel = this.clock.schedule(durationSec, () => this.hide());
+  }
+
+  hide(): void {
+    toggle(this.root, 'is-on', false);
   }
 }

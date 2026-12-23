@@ -60,7 +60,7 @@ export class Narrative implements INarrative, GameSystem {
     this.parts = { rt, npcs, companion, markers, director, barks: new Barks(rt, npcs, () => banter.talking), banter };
     new Tutorial(rt);
     ctx.save.register(story);
-    registerTalk(rt, npcs, talkState, (npc) => director.talk(npc));
+    registerTalk(rt, npcs, talkState, (npc) => director.talk(npc), (npc) => companion.isFollowing(npc));
     registerHotspots(rt, (task) => void director.run(task), {
       vendor: (r, id) => director.vendor(r, id),
       arrived: () => companion.bring(),

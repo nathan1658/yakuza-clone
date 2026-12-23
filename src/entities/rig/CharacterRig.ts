@@ -10,7 +10,7 @@ import {
 import type { AnimClip, AnimClipDef, BoneName, ICharacterRig, PlayAnimOptions } from '../../core/types';
 import { CLIP_LIBRARY } from '../anim/library';
 import type { Look } from '../look/body';
-import { buildCharacterGeometry } from '../look/build';
+import { acquireLook, releaseLook } from '../look/build';
 import { Animator } from './Animator';
 import { createBodyMaterial, createOutlineMaterial } from './materials';
 import { BONE_PARENT, BONES, boneIndex, REF_HEIGHT } from './skeleton';
@@ -62,8 +62,8 @@ export class CharacterRig implements ICharacterRig {
   private flashLeft = 0;
   private flashDur = 1;
 
-  constructor(look: Look, initial: AnimClip = 'idle') {
-    const { geometry, proportions: p } = buildCharacterGeometry(look);
+  constructor(private readonly look: Look, initial: AnimClip = 'idle') {
+    const { geometry, proportions: p } = acquireLook(look);
     this.height = p.H;
     this.bones = BONES.map((name) => {
       const b = new Bone();
@@ -190,7 +190,7 @@ export class CharacterRig implements ICharacterRig {
     this.attachToHand('left', null);
     this.attachToHand('right', null);
     this.root.removeFromParent();
-    this.mesh.geometry.dispose();
+    releaseLook(this.look);
     this.material.dispose();
     this.blob.material.dispose();
     this.outline?.material.dispose();

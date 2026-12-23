@@ -113,6 +113,10 @@ export class Companion {
 
   constructor(private readonly rt: Rt, private readonly npcs: Npcs) {}
 
+  isFollowing(npc: string): boolean {
+    return this.who?.id === npc;
+  }
+
   /** Story state changed: pick him up or let him go. */
   sync(): void {
     const { ctx, story } = this.rt;

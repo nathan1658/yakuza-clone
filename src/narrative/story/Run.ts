@@ -17,6 +17,10 @@ export const AUTOSAVE_TOAST = '自動儲存';
 const LEAD_IN_SEC = 3;
 const AFTER_FIGHT_SEC = 4;
 const BODY_SEC = 12;
+/** Nobody walks into a story fight half dead: he gets back to this share of his health first. */
+const SECOND_WIND = 0.6;
+/** The report card and the winner's pose, before the story moves on. */
+const SAVOUR_SEC = 3.2;
 
 export class Run {
   constructor(
@@ -43,13 +47,16 @@ export class Run {
   /** Autosave, fight, and report whether the player won (a loss hands over to the game-over flow). */
   async fight(id: StoryEncounter): Promise<boolean> {
     const { ctx, story } = this.rt;
+    const p = ctx.entities.player;
+    p.hp = Math.max(p.hp, Math.round(p.maxHp * SECOND_WIND));
     story.pendingFight = id;
     saveGame(this.rt, AUTOSAVE_TOAST);
     ctx.combat.startEncounter(id);
     const result = await ctx.combat.waitForEncounter(id);
     if (!result.victory || !this.alive()) return false;
     story.pendingFight = null;
-    return true;
+    await this.rt.clock.wait(SAVOUR_SEC);
+    return this.alive();
   }
 
   /** The pre-fight scene, or, when resuming a saved fight, just the enemies' taunt. Then the fight. */

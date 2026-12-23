@@ -5,20 +5,13 @@ import { newRadarPoint, radarHeading, radarMatrix, toRadar } from '../logic/rada
 import type { RadarPoint } from '../logic/radar';
 import { renderMinimapArt } from './minimapArt';
 import type { MinimapArt } from './minimapArt';
+import { MARKER_STYLE } from './markerStyle';
 
 /** World metres from the centre to the rim. */
 const RANGE_M = 55;
 /** Radar radius as a fraction of the canvas width (the rest is room for 北). */
 const RADIUS = 0.43;
 const NORTH_FAR = 1e5;
-
-const MARKER_COLOR: Readonly<Record<QuestMarker['kind'], string>> = {
-  main: '#ff2a3d',
-  substory: '#ffd23f',
-  shop: '#ff2e88',
-  save: '#22e6ff',
-  taxi: '#ff6a4d',
-};
 
 /**
  * Camera-up circular radar: the street plan is blitted with a single
@@ -57,7 +50,7 @@ export class Minimap {
   }
 
   /** Called from lateUpdate, after the camera rig has moved. */
-  draw(clockSec: number): void {
+  draw(clockSec: number, pinned: string | null): void {
     const { world, entities, cameraRig } = this.ctx;
     this.art ??= renderMinimapArt(world.getMinimapData());
     this.setZone(world.currentZone);
@@ -80,7 +73,7 @@ export class Minimap {
     this.drawEnemies(yaw, player.x, player.z, c);
     g.restore();
     this.drawRim(c);
-    this.drawMarkers(yaw, player.x, player.z, c, clockSec);
+    this.drawMarkers(yaw, player.x, player.z, c, clockSec, pinned);
     this.drawPlayer(c, radarHeading(entities.player.facing, yaw));
     this.drawNorth(yaw, c);
   }
@@ -151,13 +144,13 @@ export class Minimap {
     g.stroke();
   }
 
-  private drawMarkers(yaw: number, px: number, pz: number, c: number, t: number): void {
+  private drawMarkers(yaw: number, px: number, pz: number, c: number, t: number, pinned: string | null): void {
     const rim = this.r - this.w * 0.035;
     for (const m of this.ctx.narrative.getActiveMarkers()) {
       const p = toRadar(m.position.x - px, m.position.z - pz, yaw, this.k, rim, this.p);
-      const story = m.kind === 'main' || m.kind === 'substory';
+      const story = m.kind === 'main' || m.kind === 'substory' || m.id === pinned;
       if (p.clamped && !story) continue;
-      if (p.clamped) this.drawArrow(c, p, MARKER_COLOR[m.kind]);
+      if (p.clamped) this.drawArrow(c, p, MARKER_STYLE[m.kind].color);
       else this.drawMarker(c + p.x, c + p.y, m.kind, t);
     }
   }
@@ -166,14 +159,21 @@ export class Minimap {
     const s = this.w * 0.03;
     if (kind === 'main') this.drawPulse(x, y, s, t);
     if (kind === 'save') {
-      this.glyph('☎', x, y, s * 2.2, MARKER_COLOR.save, 'sans');
+      this.glyph(MARKER_STYLE.save.icon, x, y, s * 2.2, MARKER_STYLE.save.color, 'sans');
       return;
     }
     const g = this.g;
+    if (kind === 'taxi') {
+      // A roof light: the shape people look for down the street.
+      g.fillStyle = MARKER_STYLE.taxi.color;
+      g.fillRect(x - s, y - s * 0.6, s * 2, s * 1.2);
+      this.glyph(MARKER_STYLE.taxi.icon, x, y + s * 0.05, s * 1.3, '#07060a', 'sans');
+      return;
+    }
     g.beginPath();
     if (kind === 'shop') g.arc(x, y - s * 0.4, s * 0.75, 0, Math.PI * 2);
     else diamond(g, x, y, kind === 'main' ? s * 1.25 : s);
-    g.fillStyle = MARKER_COLOR[kind];
+    g.fillStyle = MARKER_STYLE[kind].color;
     g.fill();
     g.lineWidth = Math.max(1, this.w * 0.008);
     g.strokeStyle = '#07060a';
@@ -186,7 +186,7 @@ export class Minimap {
     const pulse = (t * 1.2) % 1;
     g.globalAlpha = 1 - pulse;
     g.lineWidth = Math.max(1, this.w * 0.008);
-    g.strokeStyle = MARKER_COLOR.main;
+    g.strokeStyle = MARKER_STYLE.main.color;
     g.beginPath();
     g.arc(x, y, s * (1 + pulse * 1.6), 0, Math.PI * 2);
     g.stroke();

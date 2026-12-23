@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Vec3Source } from '../../core/types';
-import { behind, closeUp, craneUp, establishing, holdOf, lookDown, lowAngle, overShoulder, track, twoShot, yawDir } from './shots';
+import { behind, closeUp, craneUp, establishing, holdOf, lookDown, lowAngle, overShoulder, single, track, twoShot, yawDir } from './shots';
 
 const v = (s: Vec3Source | undefined): Vector3 => {
   if (!s) throw new Error('missing');
@@ -68,6 +68,14 @@ describe('shots', () => {
     target.set(3, 0, 4);
     expect(v(s.lookAt).x).toBeCloseTo(3);
     expect(v(s.lookAt).z).toBeCloseTo(4);
+  });
+
+  it('single stands close to the speaker, on the listener\'s side', () => {
+    const s = single(new Vector3(0, 0, 0), new Vector3(0, 0, 9), 1, 4);
+    expect(v(s.position).z).toBeCloseTo(2.5);
+    expect(v(s.toPosition!).z).toBeLessThan(2.5);
+    // The camera and the empty half of the frame are on opposite sides.
+    expect(Math.sign(v(s.position).x)).toBe(-Math.sign(v(s.lookAt).x));
   });
 
   it('close-up is in front of the face', () => {

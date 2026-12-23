@@ -41,6 +41,8 @@ export interface CombatHub {
   readonly skills: Progression;
   readonly styles: StyleBook;
   readonly difficulty: DifficultyDef;
+  /** What losing this fight before has taken off its enemies' blows (1 = nothing). */
+  readonly mercy: number;
   /** The player was knocked out: 'player:died' goes out once, after this frame's update. */
   playerDown(): void;
 }

@@ -271,5 +271,8 @@ export const DIFFICULTY: Readonly<Record<Difficulty, DifficultyDef>> = {
   hard: { hurt: 1.4, enemyHp: 1.2, aggression: 1.25 },
 };
 
+/** Every loss to the same fight takes this much off what its enemies' blows do, down to the floor. Not on hard. */
+export const MERCY = { step: 0.15, floor: 0.55 } as const;
+
 /** How many enemies may be winding up an attack on the player at once. */
 export const MAX_ATTACK_TOKENS = 2;

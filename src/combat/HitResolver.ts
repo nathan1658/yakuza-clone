@@ -172,7 +172,7 @@ export class HitResolver {
   /** What style, difficulty and a well-timed counter do to a blow. */
   private scale(a: ICharacter, tf: Fighter): number {
     const player = this.hub.ctx.entities.player;
-    if (tf.isPlayer) return STYLES[this.hub.styles.current].hurt * this.hub.difficulty.hurt;
+    if (tf.isPlayer) return STYLES[this.hub.styles.current].hurt * this.hub.difficulty.hurt * this.hub.mercy;
     if (a !== player) return 1;
     if (!fighterOf(a).countering) return 1;
     return this.hub.skills.has('parry2') ? PARRY.mulSkill : PARRY.mul;

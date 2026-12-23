@@ -3,8 +3,9 @@
  * dodge timing. No scene, no ctx — everything here is unit tested.
  */
 import { wrapAngle, yawTo } from '../core/math';
+import type { Difficulty } from '../core/types';
 import type { HitKind, MoveDef, ReactionKind } from './moves';
-import { DODGE, GUARD_FACTOR, HEAT } from './tables';
+import { DODGE, GUARD_FACTOR, HEAT, MERCY } from './tables';
 
 export function computeDamage(base: number, power: number, defense: number, guarded: boolean): number {
   return Math.max(1, Math.round(base * power * defense * (guarded ? GUARD_FACTOR : 1)));
@@ -214,4 +215,9 @@ export type DodgeOutcome = 'hit' | 'perfect' | 'evade';
 export function dodgeOutcome(t: number): DodgeOutcome {
   if (t < DODGE.iFrom || t > DODGE.iTo) return 'hit';
   return t <= DODGE.perfectTo ? 'perfect' : 'evade';
+}
+
+/** The share of an enemy's damage that lands after losing this fight `losses` times. */
+export function mercyFor(losses: number, difficulty: Difficulty): number {
+  return difficulty === 'hard' ? 1 : Math.max(MERCY.floor, 1 - MERCY.step * losses);
 }

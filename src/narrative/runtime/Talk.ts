@@ -119,13 +119,17 @@ export function liveTalkState(rt: Rt): TalkState {
   };
 }
 
-export function registerTalk(rt: Rt, npcs: Npcs, state: TalkState, onTalk: (npc: string) => void): void {
+export function registerTalk(rt: Rt, npcs: Npcs, state: TalkState, onTalk: (npc: string) => void, tagging: (npc: string) => boolean): void {
   for (const def of NPCS) {
     if (BEHIND_COUNTER.has(def.id)) continue;
     rt.ctx.interactions.register({
       id: `talk_${def.id}`,
       label: TALK_LABEL,
       radius: TALK_RADIUS,
+      // Whoever walks with you is always the nearest: he waits until there is nobody else to talk to.
+      get priority() {
+        return tagging(def.id) ? -1 : 0;
+      },
       getPosition: () => npcs.get(def.id)?.position ?? NOWHERE,
       isEnabled: () => npcs.get(def.id) !== null && talkOption(def.id, state) !== null,
       interact: () => onTalk(def.id),

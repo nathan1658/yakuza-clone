@@ -49,10 +49,11 @@ await t.eval(({ APPROACH, skip, choice }) => {
     const f = Math.cos(a), r = -Math.sin(a);
     key('KeyW', f > 0.38); key('KeyS', f < -0.38); key('KeyD', r > 0.38); key('KeyA', r < -0.38); key('ShiftLeft', sprint);
   };
-  events: for (const type of ['combat:start', 'combat:end', 'combat:report', 'player:died', 'cutscene:start', 'chapter:start', 'quest:completed']) {
+  for (const type of ['combat:start', 'combat:end', 'combat:report', 'player:died', 'cutscene:start', 'chapter:start', 'quest:completed']) {
     g.events.on(type, (e) => s.log.push([Number(pt.now.toFixed(1)), type, e.encounterId ?? e.cutsceneId ?? e.questId ?? e.chapter ?? '', e.rank ?? '']));
   }
   g.events.on('player:died', () => { s.deaths++; });
+  g.events.on('heat:action', (e) => { s.heat = e.actionId; });
 
   const roam = () => {
     const main = g.narrative.getActiveMarkers().find((m) => m.kind === 'main');
@@ -78,6 +79,9 @@ await t.eval(({ APPROACH, skip, choice }) => {
     }
     if (!best) return letGo();
     const beat = Math.floor(s.t * 10);
+    // Spend experience as it comes, and try each style for a while.
+    if (beat % 50 === 0) for (const k of g.combat.progress.getSkills()) g.combat.progress.learn(k.id);
+    key('KeyC', beat % 140 === 60);
     const threat = g.combat.getActiveEnemies().some((e) => e.combatState === 'attacking' && e.position.distanceTo(p.position) < 2.6);
     key('KeyL', threat && beat % 7 < 4);
     if (d > 1.4) steer(best.position, false); else for (const c of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft']) key(c, false);
@@ -103,7 +107,6 @@ await t.eval(({ APPROACH, skip, choice }) => {
   };
   pt.bot = (dt) => {
     s.t += dt;
-    if (window.__hold) return true;
     const mode = g.state.mode;
     s.mode = mode;
     if (mode === 'freeRoam') roam();
@@ -111,14 +114,12 @@ await t.eval(({ APPROACH, skip, choice }) => {
     else if (mode === 'shop' || mode === 'credits') tap('Escape', 0.3);
     else if (mode === 'gameOver') tap('Enter', 0.3);
     else { for (const c of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK', 'KeyL', 'KeyE', 'KeyF', 'KeyQ', 'ShiftLeft']) key(c, false); read(); }
-    if (mode === 'dialogue') return undefined;
-    return undefined;
   };
 }, { APPROACH, skip, choice });
 
 const started = Date.now();
 let n = 0;
-let seen = '';
+const seen = new Set();
 let stuck = 0;
 let last = '';
 for (;;) {
@@ -129,12 +130,13 @@ for (;;) {
     return {
       beat: s.beat(), mode: g.state.mode, line: s.line, fight: g.combat.encounterId, t: s.t,
       hp: Math.round(g.entities.player.hp), foes: g.combat.getActiveEnemies().map((e) => Math.round(e.hp)).join('/'), deaths: s.deaths,
+      heat: s.heat ?? '',
       card: [...document.querySelectorAll('.yk-namecard, .yk-chapter')].some((e) => Number(getComputedStyle(e).opacity) > 0.5),
     };
   });
-  const key = s.mode === 'combat' ? `fight:${s.fight}` : s.card ? `card:${s.beat}:${s.mode}` : `line:${s.line}`;
-  if (key !== seen && s.mode !== 'freeRoam' && !skip) {
-    seen = key;
+  const key = s.mode === 'heatAction' ? `heat:${s.fight}:${s.heat}` : s.mode === 'combat' ? `fight:${s.fight}:${s.foes.split('/').length}` : s.card ? `card:${s.beat}:${s.mode}` : `line:${s.line}`;
+  if (!seen.has(key) && s.mode !== 'freeRoam' && !skip) {
+    seen.add(key);
     await t.shot(`${out}/ch${chapter}_${String(n++).padStart(3, '0')}.png`);
   }
   const progress = `${s.beat}|${s.mode}|${s.line}|${s.foes}|${s.hp}`;

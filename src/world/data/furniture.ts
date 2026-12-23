@@ -10,6 +10,7 @@ import { centerX, centerZ, width } from './rect';
 
 export type FurnitureKind =
   | 'lamp'
+  | 'wallLamp'
   | 'signalPole'
   | 'bin'
   | 'hydrant'
@@ -48,6 +49,7 @@ export interface Furniture {
 /** Default footprint (w × d) and height for each kind; `h` feeds colliders and meshes alike. */
 export const FURNITURE_SPEC: Record<FurnitureKind, { w: number; d: number; h: number; round?: boolean }> = {
   lamp: { w: 0.3, d: 0.3, h: 8, round: true },
+  wallLamp: { w: 0.24, d: 0.16, h: 4.6 },
   signalPole: { w: 0.24, d: 0.24, h: 3.6, round: true },
   bin: { w: 0.6, d: 0.6, h: 1, round: true },
   hydrant: { w: 0.4, d: 0.4, h: 0.7, round: true },
@@ -159,6 +161,11 @@ function alley(): Furniture[] {
     item('tableSet', -93.5, -55),
     item('bin', -78, -52.45),
     item('bin', -74.5, -52.45),
+    // Bare tubes on the back walls: enough to see a punch coming.
+    item('wallLamp', -76, -65.9),
+    item('wallLamp', -84.5, -65.9),
+    item('wallLamp', -80.5, -52.1, Math.PI),
+    item('wallLamp', -90, -52.1, Math.PI),
   ];
 }
 
@@ -209,6 +216,9 @@ function sogo(): Furniture[] {
     item('planter', 112.5, 27.5),
     item('lamp', 52.5, 25.5, Math.PI),
     item('lamp', 114, 25.5, Math.PI),
+    // Two masts over the plaza itself: the last fight happens under them.
+    item('lamp', 69.8, 25.2),
+    item('lamp', 100.2, 25.2),
   ];
 }
 
