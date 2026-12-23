@@ -5,6 +5,7 @@
 import { Vector3 } from 'three';
 import type { DiceResult, DiceTable, ICharacter, KaraokeResult, PhotoAim, PhotoResult, PhotoSubject } from '../../core/types';
 import { anchor, approach, relative, yawTo } from '../runtime/place';
+import { CAT_HOME, CAT_LINES } from '../scripts/cat';
 import { RAIN_SONG } from '../scripts/karaoke';
 import { BING, spawnDefOf } from '../scripts/npcs';
 import type { Kit, Script } from './Cutscene';
@@ -150,6 +151,16 @@ async function tailReveal(k: Kit): Promise<void> {
   await k.fade(true, 0.5);
 }
 
+/** 波子 back on his square metre of pavement, as if nothing had happened. */
+async function catHome(k: Kit): Promise<void> {
+  const lens = CAT_HOME.clone().add(new Vector3(1.5, 0.42, 2));
+  k.cut({ position: lens, toPosition: lens.clone().lerp(CAT_HOME, 0.2).setY(0.34), lookAt: CAT_HOME.clone().setY(0.2), fov: 32, duration: 5, ease: 'inOutQuad' });
+  await k.wait(1.4);
+  k.sfx('cat_meow', CAT_HOME);
+  k.ctx.ui.showSubtitle(CAT_LINES.home, '', 3);
+  await k.wait(3.2);
+}
+
 /** Where the punter stands, and the lens over his shoulder. */
 const TABLE = { reach: 2.75, top: 0.86 } as const;
 
@@ -195,6 +206,9 @@ async function diceAfter(k: Kit): Promise<void> {
   if (dealer) k.anim(dealer, 'cower');
   k.cut(twoShot(k.player.position, dealer?.position ?? k.player.position, 6, 4));
   await k.fade(false, 0.6);
+  await k.wait(1.2);
+  // On his feet to pay up: nobody films a conversation from under a table.
+  if (dealer) k.anim(dealer, 'idle');
   await k.talk('dice_after', dealer);
   await k.fade(true, 0.5);
 }
@@ -281,6 +295,7 @@ export const SIDE_SCENES = {
   hunggar_after: hunggarAfter,
   tail_reveal: tailReveal,
   dice_caught: diceCaught,
+  cat_home: catHome,
   dice_after: diceAfter,
   ring_enter: ringEnter,
   ring_after: ringAfter,

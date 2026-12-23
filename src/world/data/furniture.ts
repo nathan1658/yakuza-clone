@@ -82,7 +82,8 @@ export const FURNITURE_SPEC: Record<FurnitureKind, { w: number; d: number; h: nu
   filmLight: { w: 0.7, d: 0.7, h: 2.6, round: true },
   filmCrates: { w: 1.4, d: 0.8, h: 1 },
   laundryRack: { w: 3, d: 0.7, h: 2 },
-  diceTable: { w: 1.5, d: 0.85, h: 0.74 },
+  /** Stools at both ends included. */
+  diceTable: { w: 2.5, d: 0.85, h: 0.74 },
   boombox: { w: 0.9, d: 0.5, h: 0.95 },
   bulbPole: { w: 0.3, d: 0.3, h: 3.6, round: true },
   ringPost: { w: 0.3, d: 0.3, h: 3.8, round: true },

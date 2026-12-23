@@ -17,6 +17,25 @@ export function companionOf(beat: BeatId, flag: (key: string) => unknown): strin
   return beat === 'postgame' && flag('chicken_with') ? 'npc_chicken' : null;
 }
 
+/** 山雞, when he is along. */
+export function friendOf({ ctx, story }: Rt): ICharacter | null {
+  const id = companionOf(story.beat, (key) => story.getFlag(key));
+  return (id && ctx.entities.getCharacter(id)) || null;
+}
+
+/** Off the player's shoulder and a little behind, so he is never between him and whoever he faces. */
+export function besidePlayer(ctx: GameContext): Vector3 {
+  const p = ctx.entities.player;
+  const [sin, cos] = [Math.sin(p.facing), Math.cos(p.facing)];
+  for (const [side, back] of [[-1.5, 0.4], [1.5, 0.4], [-0.9, 0.8], [0.9, 0.8], [0, 1.4]] as const) {
+    const at = p.position.clone();
+    at.x += -cos * side - sin * back;
+    at.z += sin * side - cos * back;
+    if (ctx.world.isWalkable(at)) return at;
+  }
+  return p.position.clone();
+}
+
 /** He sets off once this far away and stops this close. */
 const SET_OFF = 3.4;
 const CLOSE = 2.2;
@@ -115,14 +134,7 @@ export class Companion {
     const c = this.who;
     if (!c) return;
     const p = this.rt.ctx.entities.player;
-    const right = new Vector3(-Math.cos(p.facing), 0, Math.sin(p.facing));
-    for (const side of [1.3, -1.3, 0.8, -0.8]) {
-      const at = p.position.clone().addScaledVector(right, side);
-      if (!this.rt.ctx.world.isWalkable(at)) continue;
-      c.teleport(at, p.facing);
-      return;
-    }
-    c.teleport(p.position, p.facing);
+    c.teleport(besidePlayer(this.rt.ctx), p.facing);
   }
 
   private release(): void {

@@ -93,6 +93,11 @@ const DIALOGUE = {
   headHeight: 1.6,
   behind: 1.1,
   side: 0.55,
+  /** Nose to nose he would hide whoever he talks to: step out this much further. */
+  sideClose: 0.34,
+  closeFrom: 1.9,
+  /** Room a bystander needs beside the line of sight. */
+  body: 0.5,
   up: 0.15,
   lookBias: 0.75,
   drift: 0.05,
@@ -164,6 +169,8 @@ export class CameraRig implements ICameraRig, GameSystem {
   private lockTarget: Object3D | null = null;
   private speakerA: Object3D | null = null;
   private speakerB: Object3D | null = null;
+  /** Shoulder the conversation is filmed over; 0 until the first frame of it picks one. */
+  private dialogueSide: 1 | -1 | 0 = 0;
   private sequence: ActiveSequence | null = null;
   private unsubscribe: (() => void) | null = null;
 
@@ -271,6 +278,7 @@ export class CameraRig implements ICameraRig, GameSystem {
   setDialogueFraming(a: Object3D, b: Object3D): void {
     this.speakerA = a;
     this.speakerB = b;
+    this.dialogueSide = 0;
     if (this.currentMode !== 'dialogue') return;
     this.collisionDist = Infinity;
     this.startBlend(BLEND_SEC.dialogue);
@@ -467,7 +475,11 @@ export class CameraRig implements ICameraRig, GameSystem {
     dir.normalize();
     const right = this.right.set(-dir.z, 0, dir.x);
     const t = time.realElapsed;
-    if (Math.hypot(headB.x - headA.x, headB.z - headA.z) > DIALOGUE.singleFrom) {
+    const apart = Math.hypot(headB.x - headA.x, headB.z - headA.z);
+    const out = DIALOGUE.side + DIALOGUE.sideClose * clamp(DIALOGUE.closeFrom - apart, 0, 1);
+    if (this.dialogueSide === 0) this.dialogueSide = this.clearerShoulder(a, b, out);
+    right.multiplyScalar(this.dialogueSide);
+    if (apart > DIALOGUE.singleFrom) {
       this.desiredPos
         .copy(headB)
         .addScaledVector(dir, -DIALOGUE.singleDistance)
@@ -482,10 +494,38 @@ export class CameraRig implements ICameraRig, GameSystem {
     this.desiredPos
       .copy(headA)
       .addScaledVector(dir, -DIALOGUE.behind)
-      .addScaledVector(right, DIALOGUE.side + DIALOGUE.drift * Math.sin(t * 0.41));
+      .addScaledVector(right, out + DIALOGUE.drift * Math.sin(t * 0.41));
     this.desiredPos.y += DIALOGUE.up + DIALOGUE.drift * 0.6 * Math.sin(t * 0.29);
     this.desiredLook.lerpVectors(headA, headB, DIALOGUE.lookBias);
     this.resolveCollision(headA, time.realDt);
+  }
+
+  /**
+   * Which of A's shoulders (1 = right) sees B best, judged once per
+   * conversation so the camera never swaps in the middle of a line. A wall
+   * that would push the lens into A's neck counts, and so does anyone standing
+   * in the way.
+   */
+  private clearerShoulder(a: Object3D, b: Object3D, out: number): 1 | -1 {
+    const { physics, entities } = this.ctx;
+    const [headA, headB, dir, right] = [this.anchor, this.other, this.offset, this.right];
+    const cost = (side: 1 | -1): number => {
+      const eye = this.desiredPos.copy(headA).addScaledVector(dir, -DIALOGUE.behind).addScaledVector(right, out * side);
+      const ray = this.rayDir.subVectors(eye, headA);
+      const full = ray.length();
+      const hit = physics.raycast(headA, ray, full + COLLISION_MARGIN, CG.STATIC);
+      let sum = 1 - allowedDistance(hit ? hit.distance : null, full) / full;
+      const [x, z] = [headB.x - eye.x, headB.z - eye.z];
+      const len2 = x * x + z * z;
+      for (const c of entities.queryRadius(headB, Math.sqrt(len2) + 1)) {
+        if (c.object3d === a || c.object3d === b) continue;
+        const [px, pz] = [c.position.x - eye.x, c.position.z - eye.z];
+        const k = clamp((px * x + pz * z) / len2, 0, 1);
+        if (k < 0.97 && Math.hypot(px - x * k, pz - z * k) < DIALOGUE.body) sum += 1;
+      }
+      return sum;
+    };
+    return cost(1) <= cost(-1) + 0.15 ? 1 : -1;
   }
 
   private updateCinematic(time: GameTime): void {

@@ -147,7 +147,11 @@ export class PhotoFinder implements Modal {
     const { innerWidth: w, innerHeight: h } = window;
     const fh = this.frameHeight(w, h);
     const half = Math.tan((cam.fov * Math.PI) / 360) * dist;
-    return judge({ x: (this.v.x * w) / (fh * ASPECT), y: (this.v.y * h) / fh, fill: ((subject.size / half) * h) / fh, clear });
+    const share = h / (half * fh);
+    return judge({
+      x: (this.v.x * w) / (fh * ASPECT), y: (this.v.y * h) / fh, clear,
+      fill: subject.size * share, wide: subject.wide && (subject.wide * share) / ASPECT,
+    });
   }
 
   private frameHeight(w: number, h: number): number {

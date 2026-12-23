@@ -22,6 +22,7 @@ function setup() {
   const scene = new Scene();
   const player = new Object3D();
   scene.add(player);
+  const people: { object3d: Object3D; position: Vector3 }[] = [];
   const ctx = {
     engine: { camera },
     settings: { get: (k: string) => (k === 'sensitivity' ? 1 : k === 'shake') },
@@ -30,7 +31,7 @@ function setup() {
     state,
     physics: { raycast },
     world: { getLocation },
-    entities: { player: { object3d: player } },
+    entities: { player: { object3d: player }, queryRadius: () => people },
   } as unknown as GameContext;
 
   const rig = new CameraRig(ctx);
@@ -64,7 +65,7 @@ function setup() {
     return p.clone().project(camera).x;
   }
 
-  return { rig, camera, scene, player, state, look, input, wall, raycast, getLocation, frame, run, setState, anchor, ndcX };
+  return { rig, camera, scene, player, people, state, look, input, wall, raycast, getLocation, frame, run, setState, anchor, ndcX };
 }
 
 /** Start in free roam behind a player at the origin facing `yaw`. */
@@ -226,6 +227,37 @@ describe('CameraRig modes', () => {
     expect(s.camera.fov).toBeCloseTo(45, 1);
     const bHead = npc.position.clone().add(new Vector3(0, 1.6, 0));
     expect(Math.abs(s.ndcX(bHead))).toBeLessThan(0.3);
+  });
+
+  it('dialogue moves to the other shoulder when somebody stands in the way of the first', () => {
+    const s = inFreeRoam(0);
+    const npc = new Object3D();
+    npc.position.set(0, 0, 2.4);
+    const friend = new Object3D();
+    friend.position.set(-0.4, 0, 0.9);
+    s.scene.add(npc, friend);
+    s.people.push({ object3d: friend, position: friend.position });
+    s.rig.setDialogueFraming(s.player, npc);
+    s.setState('dialogue');
+    s.run(2);
+    expect(s.camera.position.x).toBeGreaterThan(0.4);
+    // He wanders off mid-sentence: the camera stays where it is.
+    friend.position.set(1, 0, 0.9);
+    s.run(1);
+    expect(s.camera.position.x).toBeGreaterThan(0.4);
+  });
+
+  it('dialogue nose to nose steps out far enough to see past his own head', () => {
+    const s = inFreeRoam(0);
+    const npc = new Object3D();
+    npc.position.set(0, 0, 0.9);
+    s.scene.add(npc);
+    s.rig.setDialogueFraming(s.player, npc);
+    s.setState('dialogue');
+    s.run(2);
+    const [cam, dirTo] = [s.camera.position, (z: number) => Math.atan2(-s.camera.position.x, z - s.camera.position.z)];
+    expect(cam.x).toBeLessThan(-0.7);
+    expect(Math.abs(dirTo(0) - dirTo(0.9))).toBeGreaterThan(0.26);
   });
 
   it('dialogue across a street goes in close on the speaker instead', () => {

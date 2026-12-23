@@ -57,11 +57,11 @@ export const CAT_RETURN: DialogueGraph = {
     start: {
       lines: [
         L('newsUncle', '波子！你個衰仔！去咗邊呀！', 'Bo-zi! You rascal! Where have you been!', 'cheer'),
-        { speaker: 'narrator', text: '波子打咗個喊露，跳返上報紙堆，瞓低。', gloss: 'Bo-zi yawns, hops up on the papers, and lies down.', sfx: 'cat_meow' },
         L('hoNam', '佢好似淨係出咗去買餸咁。', 'As if he\'d only popped out for groceries.'),
         L('newsUncle', '佢淨係肯跟好人行㗎。呢度少少心意，你唔好推！', 'He only ever follows good people. A little something, and don\'t you refuse it!', 'bow'),
       ],
       effects: [giveMoney(400), giveItem('vitasoy', 2), completeQuest('sub_cat'), setFlag('cat_done')],
+      end: 'cathome',
     },
   },
 };

@@ -121,6 +121,11 @@ async function follow(r: Run): Promise<void> {
   }
 }
 
+/** Last look at who all the fuss was about. */
+async function catHome(r: Run): Promise<void> {
+  if (await r.scene('cat_home')) saveGame(r.rt, AUTOSAVE_TOAST);
+}
+
 /** 玲姐 shuts the shop early, for once. */
 async function offToDance(r: Run): Promise<void> {
   const done = await r.perform('tail_dance', async (k) => {
@@ -248,11 +253,11 @@ const COUNTERS: Readonly<Record<string, ShopId>> = {
 
 /** What a conversation's end tag leads to, whoever it was with. */
 const LEADS_TO: Readonly<Record<string, Flow>> = {
-  sing, deliver, tail: follow, dance: offToDance, dice, published: photoPaid,
+  sing, deliver, cathome: catHome, tail: follow, dance: offToDance, dice, published: photoPaid,
 };
 
 /** End tags whose next step takes over from the conversation without a moment of free roam between. */
-export const FROM_TALK: ReadonlySet<string> = new Set(['fight', 'sing', 'dice', 'tail', 'dance']);
+export const FROM_TALK: ReadonlySet<string> = new Set(['fight', 'sing', 'dice', 'tail', 'dance', 'cathome']);
 
 /** A side conversation ended with `end`: whatever it leads straight into. */
 export async function afterTalk(r: Run, end: string, npc: string): Promise<void> {

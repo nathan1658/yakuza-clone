@@ -8,6 +8,8 @@ export interface Framing {
   readonly y: number;
   /** Its half height as a share of half the frame. */
   readonly fill: number;
+  /** Its half width as a share of half the frame, when that matters. */
+  readonly wide?: number;
   /** In front of the lens, with nothing in the way. */
   readonly clear: boolean;
 }
@@ -18,6 +20,8 @@ export type Fault = 'none' | 'missing' | 'small' | 'big' | 'side' | 'cut';
 const FILL_GOOD = 0.42;
 const FILL_MIN = 0.1;
 const FILL_MAX = 0.95;
+/** Something wide has more frame to fill before it is big. */
+const WIDE = 0.68;
 
 const ramp = (lo: number, hi: number, v: number): number => Math.min(1, Math.max(0, (v - lo) / (hi - lo)));
 
@@ -27,12 +31,14 @@ export function judge(f: Framing): { score: number; fault: Fault } {
   if (!f.clear || ax > 1 || ay > 1) return { score: 0, fault: 'missing' };
   // Dead centre and the thirds both work; the edge does not.
   const place = 1 - ramp(0.36, 0.95, Math.hypot(ax, ay * 0.9)) ** 0.8;
-  const size = f.fill < FILL_GOOD ? ramp(FILL_MIN, FILL_GOOD, f.fill) ** 0.7 : 1 - ramp(FILL_MAX, FILL_MAX * 1.7, f.fill);
-  // Running off the top or the bottom of the frame.
-  const cut = ramp(1, 1.5, ay + f.fill);
+  const { fill: tall, wide = 0 } = f;
+  const fill = Math.max(tall, wide * WIDE);
+  const size = fill < FILL_GOOD ? ramp(FILL_MIN, FILL_GOOD, fill) ** 0.7 : 1 - ramp(FILL_MAX, FILL_MAX * 1.7, fill);
+  // Running off an edge of the frame.
+  const cut = ramp(1, 1.5, Math.max(ay + tall, wide && ax + wide));
   const score = Math.round(100 * place * size * (1 - cut * 0.6));
   const fault: Fault = score >= 80 ? 'none'
-    : size < place ? (f.fill < FILL_GOOD ? 'small' : 'big')
+    : size < place ? (fill < FILL_GOOD ? 'small' : 'big')
       : cut > 0.25 ? 'cut' : 'side';
   return { score, fault };
 }

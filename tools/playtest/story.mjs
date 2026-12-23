@@ -7,11 +7,13 @@
  * [choice] (default 1) and fights with real button presses. It fails when the
  * story stops moving or the page logs an error. --skip holds the skip key
  * through every cutscene instead of reading. --hd takes 2560×1440 JPEGs.
- * --side=sub_film (sub_debt, sub_pager, sub_hunggar, sub_karaoke) plays that
- * substory instead of the chapter.
+ * --side=sub_film plays that substory instead of the chapter: sub_debt,
+ * sub_pager, sub_hunggar, sub_karaoke, sub_delivery, sub_cat, sub_tail,
+ * sub_dice, sub_photo or sub_ring (see jobs.mjs for how it plays those).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { launch, open } from './harness.mjs';
+import { install as installJobs } from './jobs.mjs';
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const skip = process.argv.includes('--skip');
@@ -32,6 +34,7 @@ const LAST_BEAT = { 1: 'ch2_go_typhoon', 2: 'ch3_page', 3: 'ch4_crossing', 4: 'p
 const browser = await launch();
 const t = await open(browser, `debug&skipIntro&chapter=${chapter}`, hd ? { width: 1280, height: 720, scale: 2 } : { width: 960, height: 540 });
 
+await t.eval(installJobs);
 await t.eval(({ APPROACH, skip, choice, side }) => {
   const pt = window.__pt;
   const { g } = pt;
@@ -60,12 +63,18 @@ await t.eval(({ APPROACH, skip, choice, side }) => {
   g.events.on('heat:action', (e) => { s.heat = e.actionId; });
 
   const roam = () => {
+    const job = pt.job();
+    if (job) {
+      if (!job.to) letGo(); else steer(job.to, job.sprint);
+      if (job.use) { if (g.interactions.current?.id === job.use) tap('KeyE', 0.15); }
+      return;
+    }
     const title = side && g.narrative.getQuests().find((q) => q.id === side).titleZh;
     const main = g.narrative.getActiveMarkers().find((m) => (side ? m.label === title : m.kind === 'main'));
     if (!main) return letGo();
     const p = g.entities.player;
     const spot = Object.entries(APPROACH).find(([id]) => g.world.getLocation(id).position.distanceTo(main.position) < 0.1);
-    // He walks in straight lines: across a road with railings, side quests start next to the person.
+    // Nobody wants to watch him cross town: he starts near his goal, and next to whoever has a side quest.
     if (p.position.distanceTo(main.position) > (side ? 8 : 40)) {
       const v = main.position.clone();
       if (spot) v.set(spot[1][0], 0, spot[1][1]); else { v.x += 2.5; if (!g.world.isWalkable(v)) v.x -= 5; }
@@ -73,12 +82,12 @@ await t.eval(({ APPROACH, skip, choice, side }) => {
       g.cameraRig.snapBehindTarget();
       return letGo();
     }
-    steer(main.position, true);
+    steer(pt.towards(main.position), true);
     // Press only when the prompt on screen is his goal's, not a friend's who tagged along.
     const offer = g.interactions.current;
     const at = offer?.getPosition();
     // (A counter keeps him 2.6 m from a stallholder.)
-    if (!spot && at && Math.hypot(at.x - main.position.x, at.z - main.position.z) < (offer.id.startsWith('hs_') ? 2.8 : 1.6)) { letGo(); tap('KeyE', 0.15); }
+    if (!spot && at && Math.hypot(at.x - main.position.x, at.z - main.position.z) < (offer.id.startsWith('hs_') ? 3.1 : 1.6)) { letGo(); tap('KeyE', 0.15); }
   };
   const fight = () => {
     const p = g.entities.player;
@@ -130,6 +139,7 @@ await t.eval(({ APPROACH, skip, choice, side }) => {
     const mode = g.state.mode;
     s.mode = mode;
     if (prompt() || pt.sing()) return;
+    if (pt.play(dt)) return letGo();
     if (mode === 'freeRoam') roam();
     else if (mode === 'combat' || mode === 'heatAction') fight();
     else if (mode === 'shop' || mode === 'credits') tap('Escape', 0.3);
@@ -155,19 +165,24 @@ for (;;) {
       song: document.querySelector('.yk-karaoke.is-on .yk-kara-lyric')?.textContent ?? '',
       done: side && g.narrative.getQuests().find((q) => q.id === side).status === 'completed',
       heat: s.heat ?? '',
+      // A scene that is playing without words.
+      scene: g.state.is('cutscene') && !document.querySelector('.yk-dialogue.is-on') ? s.log.findLast((l) => l[1] === 'cutscene:start')?.[2] ?? '' : '',
+      task: document.querySelector('.yk-task.is-on .yk-objective-text')?.textContent ?? '',
+      table: [...document.querySelectorAll('.yk-dice.is-on, .yk-photo.is-on')].map((e) => `${e.className} ${e.dataset.phase ?? ''} ${e.querySelector('.yk-photo-title')?.textContent ?? ''}`).join(),
+      at: g.entities.player.position.toArray().map(Math.round).join(),
       card: [...document.querySelectorAll('.yk-namecard, .yk-chapter')].some((e) => Number(getComputedStyle(e).opacity) > 0.5),
     };
   }, side);
-  const key = s.mode === 'heatAction' ? `heat:${s.fight}:${s.heat}` : s.mode === 'combat' ? `fight:${s.fight}:${s.foes.split('/').length}` : s.card ? `card:${s.beat}:${s.mode}` : `line:${s.line}`;
-  if (!seen.has(key) && s.mode !== 'freeRoam' && !skip) {
+  const key = s.table ? `table:${s.table}` : s.mode === 'freeRoam' ? `task:${s.task}` : s.mode === 'heatAction' ? `heat:${s.fight}:${s.heat}` : s.mode === 'combat' ? `fight:${s.fight}:${s.foes.split('/').length}` : s.card ? `card:${s.beat}:${s.mode}` : s.scene ? `scene:${s.scene}` : `line:${s.line}`;
+  if (!seen.has(key) && (s.mode !== 'freeRoam' || s.task) && !skip) {
     seen.add(key);
     await t.shot(`${out}/ch${chapter}_${String(n++).padStart(3, '0')}.${hd ? 'jpg' : 'png'}`);
   }
   if (Math.floor(s.t / 30) !== reported) {
     reported = Math.floor(s.t / 30);
-    console.log(`${Math.round(s.t)}s ${s.beat} ${s.mode} hp ${s.hp} foes ${s.foes || '-'} deaths ${s.deaths}`);
+    console.log(`${Math.round(s.t)}s ${s.beat} ${s.mode} ${s.task} at ${s.at} hp ${s.hp} foes ${s.foes || '-'} deaths ${s.deaths}`);
   }
-  const progress = `${s.beat}|${s.mode}|${s.line}|${s.foes}|${s.hp}|${s.song}`;
+  const progress = `${s.beat}|${s.mode}|${s.line}|${s.foes}|${s.hp}|${s.song}|${s.table}|${s.at}`;
   stuck = progress === last ? stuck + 1 : 0;
   last = progress;
   if ((side ? s.done : s.beat === LAST_BEAT) && s.mode === 'freeRoam') break;

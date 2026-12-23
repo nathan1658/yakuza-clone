@@ -1348,6 +1348,8 @@ export interface PhotoSubject {
   at(): Vector3 | null;
   /** Its half height in metres: how much of the frame it fills. */
   size: number;
+  /** Its half width, for something that has to fit across the frame as well. */
+  wide?: number;
 }
 
 export interface PhotoAim {

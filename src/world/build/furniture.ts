@@ -233,7 +233,8 @@ const MAKERS: Readonly<Record<FurnitureKind, Maker>> = {
       }
     }
     for (const x of [-hw * 0.6, 0, hw * 0.6]) redLamp(k, x, 0.35, 1.98, 0.25);
-    k.light(0, 1.75, hd + 1.7, WARM, 34);
+    // Over the customers' heads and clear of the awning, like every lamp at a stall: any nearer and it burns them white.
+    k.light(0, 3.1, hd + 1.7, WARM, 26);
   },
   stallClosed(k, f) {
     const hw = f.w / 2;
@@ -279,7 +280,7 @@ const MAKERS: Readonly<Record<FurnitureKind, Maker>> = {
       k.box(k.flat, c === 0xe0c040 ? 0xb02020 : 0xf0d040, x, z + 0.008, y + 0.24, y + 0.29, 0.1, 0.004);
     }
     k.box(k.glow, 0xfff4e0, 0, hd * 0.4, 2.16, 2.2, hw - 0.3, 0.03, 1.9, true);
-    k.light(0, 1.8, hd + 1.7, 0xfff0dc, 26);
+    k.light(0, 3.1, hd + 1.7, 0xfff0dc, 22);
   },
   fishballCart(k) {
     // Stainless trolley, two simmering pots, skewers in jars, a sauce rack and a big patched umbrella.
@@ -313,7 +314,7 @@ const MAKERS: Readonly<Record<FurnitureKind, Maker>> = {
       ]);
     }
     redLamp(k, 0.35, 0.05, 1.86, 0.3);
-    k.light(0.35, 1.75, 1.7, WARM, 22);
+    k.light(0.35, 3, 1.9, WARM, 20);
   },
   hawkerCart(k) {
     k.box(k.flat, TIMBER, 0, 0, 0.32, 0.86, 0.86, 0.46);
@@ -329,7 +330,7 @@ const MAKERS: Readonly<Record<FurnitureKind, Maker>> = {
     k.cyl(0x606060, 0.8, -0.4, 0.9, 2.05, 0.02, 6);
     k.box(k.flat, 0x606060, 0.6, -0.4, 2.03, 2.05, 0.22, 0.012);
     redLamp(k, 0.4, -0.4, 1.86, 0.18);
-    k.light(0.4, 2.2, 1.1, WARM, 20);
+    k.light(0.4, 2.9, 1.7, WARM, 18);
   },
   counter(k, f) {
     const hw = f.w / 2;
@@ -343,7 +344,7 @@ const MAKERS: Readonly<Record<FurnitureKind, Maker>> = {
     k.box(k.flat, 0xb8b4a8, 0, -hd * 0.3, 1.34, 1.37, hw, hd * 0.7);
     for (const s of SIDES) k.box(k.flat, 0xb8b4a8, s * (hw - 0.01), 0, 0.92, 1.36, 0.01, hd * 0.9);
     for (let i = 0; i < Math.round(f.w / 0.24); i++) k.ball([0xe0a040, 0xd87830, 0xe8d090][i % 3]!, -hw + 0.16 + i * 0.24, 0.96, 0, 0.075, 0.65);
-    k.light(0, 2.2, hd + 1.0, WARM, 24);
+    k.light(0, 2.9, hd + 1.5, WARM, 21);
   },
   cookStall(k, f) {
     const hw = f.w / 2;
@@ -376,7 +377,7 @@ const MAKERS: Readonly<Record<FurnitureKind, Maker>> = {
     awning(k, hw + 0.25, -hd - 0.05, hd + 0.5, 2.72, 2.26, 0x2e6a4a, 0x2a6044);
     for (const sx of SIDES) k.box(k.glow, TUBE, sx * hw * 0.5, 0.3, 2.22, 2.26, 0.6, 0.025, 2.4, true);
     for (const x of [-hw * 0.7, 0, hw * 0.7]) redLamp(k, x, back + 0.35, 1.94, 0.35);
-    k.light(0, 2.0, hd + 1.8, TUBE, 48);
+    k.light(0, 3.1, hd + 2, TUBE, 34);
   },
   tableSet(k, f) {
     // Folding round table: laminate top, chrome rim, crossed legs; bowls, chopsticks, a beer bottle or two.
@@ -539,7 +540,7 @@ const MAKERS: Readonly<Record<FurnitureKind, Maker>> = {
     k.box(k.flat, 0x1a1c1e, 0, 0, 2.05, 2.6, 0.3, 0.12);
     k.box(k.glow, 0xfff2d8, 0, 0.13, 2.1, 2.55, 0.26, 0.012, 6.5);
     for (const s of SIDES) k.sheet(k.flat, 0x141618, [[s * 0.3, 2.05, 0.12], [s * 0.5, 2.0, 0.34], [s * 0.5, 2.65, 0.34], [s * 0.3, 2.6, 0.12]]);
-    k.light(0, 2.3, 1.2, 0xfff0d8, 130);
+    k.light(0, 2.75, 1.7, 0xfff0d8, 105);
   },
   filmCrates(k) {
     k.box(k.flat, 0x3a3e44, -0.3, 0, 0, 0.5, 0.38, 0.32);
@@ -593,7 +594,7 @@ const MAKERS: Readonly<Record<FurnitureKind, Maker>> = {
   },
   diceTable(k, f) {
     // A trestle, the cloth with its six pictures, the bowl upside down on its plate, a biscuit tin of money.
-    const [hw, hd] = [f.w / 2, f.d / 2];
+    const [hw, hd] = [f.w / 2 - 0.5, f.d / 2];
     for (const s of SIDES) {
       k.sheet(k.flat, TIMBER, [[s * (hw - 0.2) - 0.03, 0, hd - 0.08], [s * (hw - 0.2) + 0.03, 0, hd - 0.08], [s * (hw - 0.2) + 0.03, 0.7, -hd + 0.2], [s * (hw - 0.2) - 0.03, 0.7, -hd + 0.2]]);
       k.sheet(k.flat, TIMBER, [[s * (hw - 0.2) - 0.03, 0, -hd + 0.08], [s * (hw - 0.2) + 0.03, 0, -hd + 0.08], [s * (hw - 0.2) + 0.03, 0.7, hd - 0.2], [s * (hw - 0.2) - 0.03, 0.7, hd - 0.2]]);
@@ -615,7 +616,7 @@ const MAKERS: Readonly<Record<FurnitureKind, Maker>> = {
     k.cyl(0xb03028, -hw + 0.18, -0.22, 0.726, 0.84, 0.085, 16, k.gloss);
     for (let i = 0; i < 4; i++) k.box(k.flat, [0x7a9a6a, 0xb06a5a, 0x6a80a8, 0xa89050][i]!, -hw + 0.13 + i * 0.03, -0.22, 0.84, 0.87 + (i % 2) * 0.02, 0.006, 0.05);
     for (const [x, z] of [[-0.42, 0.16], [-0.36, 0.2], [0.44, 0.1]] as const) k.cyl(0xd8dce0, x, z, 0.726, 0.734, 0.016, 10, k.gloss);
-    for (const s of SIDES) stool(k, s * (hw + 0.35), 0.25, s > 0 ? 0xb82a22 : 0x2a62a8);
+    for (const s of SIDES) stool(k, s * (hw + 0.3), 0.2, s > 0 ? 0xb82a22 : 0x2a62a8);
     // A hurricane lamp on the corner: his customers see his face, and the dice, last.
     k.cyl(0x8a2a20, hw - 0.16, -0.24, 0.726, 0.78, 0.055, 12);
     k.cyl(0xffd890, hw - 0.16, -0.24, 0.79, 0.88, 0.036, 10, k.glow);

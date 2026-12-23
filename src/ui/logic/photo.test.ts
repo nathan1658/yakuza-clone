@@ -19,6 +19,15 @@ describe('judging a photograph', () => {
     for (const zh of Object.values(FAULT_ZH)) expect(zh.length).toBeGreaterThan(1);
   });
 
+  it('wants all of a wide sign, not a slice of it', () => {
+    const sign = (wide: number, x = 0) => judge({ x, y: 0, fill: wide / 2, wide, clear: true });
+    expect(sign(0.8)).toEqual({ score: 100, fault: 'none' });
+    expect(sign(1.5).fault).toBe('big');
+    expect(sign(0.45).score).toBeLessThan(95);
+    expect(sign(0.9, 0.4).score).toBeLessThan(sign(0.9).score);
+    expect(sign(0.2).fault).toBe('small');
+  });
+
   it('gets steadily better as he zooms in to it and centres it', () => {
     const near = [0.12, 0.18, 0.26, 0.34, 0.42].map((f) => shot(0, 0, f).score);
     expect([...near].sort((a, b) => a - b)).toEqual(near);

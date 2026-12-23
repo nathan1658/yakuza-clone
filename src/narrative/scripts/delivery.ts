@@ -23,4 +23,7 @@ export const SPILL_SEC = 6;
 export const HOT_AT = 0.45;
 export const WARM_AT = 0.2;
 
+/** Under the job's title once the bag is empty. */
+export const ALL_SENT = '三份送晒！';
+
 export const SPILLED: readonly string[] = ['喂！行路唔帶眼呀！', '嘩，倒瀉晒喇！', '趕住去投胎呀？'];

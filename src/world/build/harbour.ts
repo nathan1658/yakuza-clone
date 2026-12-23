@@ -89,6 +89,19 @@ class Craft {
     );
   }
 
+  /** Cloth with light of its own (`shine` of it), seen from both sides. */
+  cloth(hex: number, shine: number, a: readonly number[], b: readonly number[], c: readonly number[], d: readonly number[]): void {
+    const y = WATER.level;
+    for (const [p, q, r, s] of [[a, b, c, d], [b, a, d, c]] as const) {
+      this.g.color(hex, shine).quad(
+        this.wx(p[0]!, p[2]!), y + p[1]!, this.wz(p[0]!, p[2]!),
+        this.wx(q[0]!, q[2]!), y + q[1]!, this.wz(q[0]!, q[2]!),
+        this.wx(r[0]!, r[2]!), y + r[1]!, this.wz(r[0]!, r[2]!),
+        this.wx(s[0]!, s[2]!), y + s[1]!, this.wz(s[0]!, s[2]!),
+      );
+    }
+  }
+
   box(hex: number, lx: number, lz: number, y0: number, y1: number, hw: number, hd: number, glow = 1): void {
     const m = glow > 1 ? this.g : this.m;
     m.color(hex, glow).box(this.wx(lx, lz), WATER.level + (y0 + y1) / 2, this.wz(lx, lz), hw, (y1 - y0) / 2, hd, Math.atan2(this.s, this.c));
@@ -138,18 +151,64 @@ function sampan(k: Craft, b: Boat, rng: Rng, lit: boolean): void {
   if (lit) k.light(0, 1.2, front, b.lamp, 18);
 }
 
+/** One battened lugsail: mast position along the keel, height above the deck, how far it reaches aft. */
+interface Lugsail {
+  readonly lz: number;
+  readonly h: number;
+  readonly span: number;
+}
+const LUGSAILS: readonly Lugsail[] = [{ lz: 4.8, h: 11, span: 4.4 }, { lz: 0.6, h: 15.5, span: 6.6 }, { lz: -6.6, h: 8, span: 3.4 }];
+const BATTENS = 7;
+
+/**
+ * A fan of cloth between bamboo battens, bellied by the wind and lit from the
+ * deck: the foot glows, the peak goes out into the dark.
+ */
+function lugsail(k: Craft, hex: number, { lz, h, span }: Lugsail): void {
+  const foot = 2.7;
+  const rise = h - 2.4;
+  const at = (i: number, u: number): [number, number, number] => {
+    const t = i / BATTENS;
+    const reach = span * (1 + 0.16 * Math.sin(t * 2.4)) * (1 - 0.42 * t ** 3);
+    return [
+      0.75 * Math.sin(u * Math.PI) * (1 - 0.4 * t) + u * 0.9,
+      foot + rise * t + u * reach * (0.04 + 0.34 * t),
+      lz + 1 - 0.25 * t - u * (reach + 1),
+    ];
+  };
+  const cuts = [0, 0.34, 0.68, 1];
+  for (let i = 0; i < BATTENS; i++) {
+    const shine = 1.15 * (1 - i / BATTENS) ** 1.6 + 0.16;
+    for (let c = 0; c + 1 < cuts.length; c++) {
+      const [u0, u1] = [cuts[c]!, cuts[c + 1]!];
+      k.cloth(hex, shine * (1 - 0.18 * c), at(i, u0), at(i, u1), at(i + 1, u1), at(i + 1, u0));
+      const [a, b] = [at(i + 1, u0), at(i + 1, u1)];
+      k.cloth(0x1c120a, 0.8, [a[0] + 0.03, a[1] - 0.07, a[2]], [b[0] + 0.03, b[1] - 0.07, b[2]], [b[0] + 0.03, b[1] + 0.07, b[2]], [a[0] + 0.03, a[1] + 0.07, a[2]]);
+      k.cloth(0x1c120a, 0.8, [a[0] - 0.03, a[1] - 0.07, a[2]], [b[0] - 0.03, b[1] - 0.07, b[2]], [b[0] - 0.03, b[1] + 0.07, b[2]], [a[0] - 0.03, a[1] + 0.07, a[2]]);
+    }
+  }
+}
+
 function junk(k: Craft, b: Boat, rng: Rng): void {
   k.begin(b, 0.4);
-  k.hull(JUNK, 0x4a2c1a, 0x5a4230);
+  k.hull(JUNK, 0x6a3c22, 0x7a5a3c);
+  // Rubbing strakes, the high poop with its stern windows, and a white-rimmed eye each side of the bow.
+  for (const side of [1, -1]) {
+    k.quad(0x2a1810, [side * 2.44, 1.52, -6.4], [side * 2.44, 1.3, 0], [side * 2.46, 1.5, 0], [side * 2.46, 1.75, -6.4]);
+    k.box(0xe8e0d0, side * 1.62, 6.3, 1.35, 1.75, 0.08, 0.24);
+    k.box(0x101010, side * 1.68, 6.34, 1.45, 1.65, 0.06, 0.11);
+    for (let i = 0; i < 9; i++) k.box(i % 3 === 1 ? 0xff7040 : 0xffd090, side * 2.35, -6 + i * 1.35, 2.5, 2.64, 0.07, 0.07, 3.2);
+  }
+  k.box(0x6a4428, 0, -7.2, 2.0, 3.5, 2.1, 1.3);
+  k.box(0x3a2014, 0, -7.2, 3.5, 3.62, 2.3, 1.5);
+  k.box(0xffc070, 0, -7.2, 2.6, 3.1, 2.12, 0.8, 1.7);
   k.box(0x5a3a24, 0, -2.5, 1.2, 3.0, 1.6, 1.5);
   k.box(0xffc070, 0, -2.5, 2.1, 2.45, 1.62, 1.2, 1.6);
-  const sail = pick(rng, [0x7a2a18, 0x8a4a28, 0x6a2418]);
-  for (const [lz, h, span] of [[4.5, 11, 4.2], [0.5, 15, 6], [-6.5, 8, 3.2]] as const) {
-    k.cyl(0x2a1e14, 0, lz, 1.2, 1.2 + h, 0.12);
-    const y0 = 2.6;
-    const y1 = 1.2 + h - 0.6;
-    k.quad(sail, [0, y0, lz + 0.6], [0, y0, lz - span], [0, y1 + 1.2, lz - span * 1.15], [0, y1, lz + 0.4]);
-    k.box(0xfff0d0, 0, lz, 1.2 + h, 1.45 + h, 0.1, 0.1, 3);
+  const sail = pick(rng, [0xc2452a, 0xc8683a, 0xb03a2c]);
+  for (const s of LUGSAILS) {
+    k.cyl(0x2a1e14, 0, s.lz, 1.2, 1.2 + s.h, 0.12);
+    lugsail(k, sail, s);
+    k.box(0xfff0d0, 0, s.lz, 1.2 + s.h, 1.45 + s.h, 0.1, 0.1, 3);
   }
 }
 

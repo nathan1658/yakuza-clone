@@ -5,7 +5,7 @@
 import { Vector3 } from 'three';
 import type { ICharacter, QuestMarker } from '../../core/types';
 import { PASSERBY_NAME } from '../scripts/barks';
-import { DROPS, HEAT_SEC, SPILLED, SPILL_SEC, type Drop } from '../scripts/delivery';
+import { ALL_SENT, DROPS, HEAT_SEC, SPILLED, SPILL_SEC, type Drop } from '../scripts/delivery';
 import { questDef } from '../scripts/quests';
 import type { Activity } from './Activities';
 import type { Rt } from './Env';
@@ -18,6 +18,8 @@ const SPILL_SPEED = 5;
 const SHOULDER = 0.75;
 const SPILL_GAP_SEC = 1.4;
 const SHOW_SEC = 3;
+/** The last one gets to say thank you before the café pages. */
+const THANKS_SEC = 2.6;
 
 interface Stop {
   readonly drop: Drop;
@@ -34,6 +36,8 @@ export class Delivery implements Activity<DeliveryResult> {
   private left = HEAT_SEC;
   private spillReady = 0;
   private spills = 0;
+  /** Seconds since the last cup changed hands. */
+  private after = 0;
   private readonly last: Vector3;
 
   constructor(private readonly rt: Rt, npcs: Npcs) {
@@ -51,13 +55,16 @@ export class Delivery implements Activity<DeliveryResult> {
   }
 
   update(dt: number): DeliveryResult | null {
+    if (this.stops.length === 0) {
+      this.after += dt;
+      return this.after < THANKS_SEC ? null : { heat: Math.max(0.01, this.left / HEAT_SEC) };
+    }
     this.left -= dt;
     this.spill(dt);
     const p = this.rt.ctx.entities.player.position;
     const here = this.stops.find((s) => flat(s.marker.position, p) < REACH);
     if (here) this.hand(here);
-    if (this.stops.length === 0) return { heat: Math.max(0.01, this.left / HEAT_SEC) };
-    if (this.left <= 0) return 'cold';
+    if (this.left <= 0 && this.stops.length > 0) return 'cold';
     this.show();
     return null;
   }
@@ -95,12 +102,13 @@ export class Delivery implements Activity<DeliveryResult> {
       who.playAnim('nod', { restart: true });
     }
     ctx.ui.showSubtitle(drop.thanks, drop.name, SHOW_SEC);
+    if (this.stops.length === 0) ctx.entities.carry(null);
   }
 
   private show(): void {
     this.rt.ctx.ui.setTask({
       titleZh: questDef('sub_delivery').titleZh,
-      hintZh: this.stops.map((s) => s.drop.name).join('、'),
+      hintZh: this.stops.map((s) => s.drop.name).join('、') || ALL_SENT,
       timeSec: Math.max(0, this.left),
       meter: { labelZh: '熱度', value: Math.max(0, this.left / HEAT_SEC), tone: 'good' },
       count: { done: DROPS.length - this.stops.length, total: DROPS.length },

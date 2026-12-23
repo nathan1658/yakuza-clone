@@ -9,6 +9,8 @@ import { canAct, runDialogue } from '../dialogue/DialogueManager';
 import { DIALOGUES, type DialogueId } from '../scripts/index';
 import { beatDef } from '../story/beats';
 import { CHAPTERS } from '../story/chapters';
+import { blocks } from '../cutscene/shots';
+import { besidePlayer, friendOf } from './Companion';
 import type { Rt } from './Env';
 
 /** Distance of the stand-in camera target when the player talks to nobody in particular. */
@@ -41,6 +43,14 @@ function faceEachOther(player: ICharacter, partner: ICharacter | null): void {
   if (canAct(partner)) partner.faceTowards(player.position);
 }
 
+/** A friend who tagged along must not stand between the two who are talking. */
+function clearTheLine(rt: Rt, partner: ICharacter | null): void {
+  const friend = friendOf(rt);
+  const { player } = rt.ctx.entities;
+  if (!partner || !friend || friend === partner || !canAct(friend)) return;
+  if (blocks(friend.position, player.position, partner.position)) friend.teleport(besidePlayer(rt.ctx), player.facing);
+}
+
 /**
  * Enter 'dialogue' around `body`, framed on the player and `partner`, and
  * always clean up: box hidden, 'dialogue:end' emitted, back to free roam
@@ -54,6 +64,7 @@ export async function inDialogue<T>(
   const { ctx } = rt;
   ctx.cameraRig.setDialogueFraming(ctx.entities.player.object3d, framingTarget(ctx, partner));
   faceEachOther(ctx.entities.player, partner);
+  clearTheLine(rt, partner);
   if (!ctx.state.transition('dialogue', { dialogueId })) return null;
   ctx.events.emit('dialogue:start', { dialogueId });
   let result: T | null = null;

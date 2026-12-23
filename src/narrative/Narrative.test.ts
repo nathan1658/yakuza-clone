@@ -251,6 +251,12 @@ describe('Narrative (headless playthrough)', () => {
     expect(chicken?.position.distanceTo(g.player.position)).toBeLessThan(2);
     // He never takes the button from whoever you walked up to.
     expect(g.interactable('talk_npc_chicken').priority).toBeLessThan(g.interactable('talk_npc_singer').priority ?? 0);
+    // Nor does he stand between two people who are talking.
+    const singer = g.entities.getCharacter('npc_singer')!;
+    g.player.position.copy(singer.position).setX(singer.position.x + 2);
+    chicken!.position.copy(singer.position).setX(singer.position.x + 1);
+    await talkTo(g, 'npc_singer');
+    expect(chicken!.position.distanceTo(singer.position)).toBeGreaterThan(g.player.position.distanceTo(singer.position));
     g.combat.autoWin = true;
     g.goTo('sogo_crossing');
     await g.until(() => g.beat() === 'ch4_boss' && g.state.is('freeRoam'));

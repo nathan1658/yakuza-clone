@@ -6,6 +6,7 @@
 import { Vector3 } from 'three';
 import type { EncounterId, ICharacter, LocationId } from '../../core/types';
 import { canAct } from '../dialogue/DialogueManager';
+import { besidePlayer, friendOf } from '../runtime/Companion';
 import { anchor, approach, yawTo } from '../runtime/place';
 import { npcDef, spawnDefOf } from '../scripts/npcs';
 import type { Kit } from './Cutscene';
@@ -36,7 +37,14 @@ export async function moveTo(k: Kit, at: LocationId, stage: () => void): Promise
   const a = anchor(k.ctx, at);
   k.place(k.player, a.position, a.yaw);
   stage();
+  friendBeside(k);
   await k.wait(0.4);
+}
+
+/** Whoever tags along stands with 浩南, not wherever the fight left him. */
+export function friendBeside(k: Kit): void {
+  const friend = friendOf(k.rt);
+  if (friend) k.place(friend, besidePlayer(k.ctx), k.player.facing);
 }
 
 /** Two people squaring up: a slow wide, the words, the name card. */
@@ -60,6 +68,7 @@ export async function backOnFeet(k: Kit, body: string, npc: string): Promise<ICh
   k.place(p, p.position.clone(), yawTo(p.position, spot));
   const who = k.spawn(spawnDefOf(npcDef(npc), spot, yawTo(spot, p.position)));
   k.anim(who, 'idle');
+  friendBeside(k);
   k.cut(twoShot(p.position, spot, 6, 4));
   await k.wait(0.3);
   await k.fade(false, 0.6);
