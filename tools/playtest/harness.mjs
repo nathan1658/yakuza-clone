@@ -41,6 +41,8 @@ function install() {
         pt.now += 1 / fps;
         if (pt.bot && pt.bot(1 / fps) === true) return i;
         e.frame(ms);
+        // Screen effects fade when drawn; nothing is, so let them age here.
+        e.renderPipeline?.step?.(1 / fps);
         // Let the story's awaits run between frames, as they would between animation frames.
         for (let k = 0; k < 6; k++) await null;
         if (i % 60 === 59) await new Promise((r) => setTimeout(r));

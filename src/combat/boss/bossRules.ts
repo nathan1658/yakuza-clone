@@ -1,16 +1,15 @@
 /**
- * 烏鴉's decisions as pure functions: what he does with an attack turn in each
+ * A boss's decisions as pure functions: what he does with an attack turn in each
  * phase, which string he throws, and where the 大排檔 tables stand. The phases
  * themselves (HP thresholds, armour, kneel) are Combat's BossPhases.
  * Scene-free so it is unit tested (boss.test.ts).
  */
 import { TAU } from '../../core/math';
 import { PATTERNS, type MoveId } from '../moves';
-import { BOSS_PHASES } from '../tables';
+import { BOSSES, type BossProfile, type PhaseDef } from './profiles';
 
 export type Pattern = readonly MoveId[];
 export type BossPlan = 'string' | 'rush' | 'flip' | 'grab';
-export type PhaseDef = (typeof BOSS_PHASES)[number];
 
 export interface XZ {
   x: number;
@@ -37,9 +36,9 @@ export const TABLE_RING: readonly [number, number] = [4, 7];
 /** ...within this angle either side of the `toward` direction (radians). */
 export const TABLE_SPREAD = 1.2;
 
-/** BOSS_PHASES row for a 1-based phase (0, before the fight starts, reads as 1). */
-export function phaseDef(phase: number): PhaseDef {
-  return BOSS_PHASES[Math.min(Math.max(phase, 1), BOSS_PHASES.length) - 1];
+/** The profile's row for a 1-based phase (0, before the fight starts, reads as 1). */
+export function phaseDef(phase: number, boss: BossProfile = BOSSES.crow): PhaseDef {
+  return boss.phases[Math.min(Math.max(phase, 1), boss.phases.length) - 1];
 }
 
 export interface BossView {
@@ -56,20 +55,20 @@ export interface BossView {
   roll: number;
 }
 
-/** What 烏鴉 does with an attack turn. */
-export function choosePlan(v: BossView): BossPlan {
-  const def = phaseDef(v.phase);
+/** What a boss does with an attack turn. */
+export function choosePlan(v: BossView, boss: BossProfile = BOSSES.crow): BossPlan {
+  const def = phaseDef(v.phase, boss);
   const canFlip = v.flipReady && Number.isFinite(def.flipCooldown);
   if (canFlip && v.tableDist <= TABLE_WALK && v.dist <= FLIP_PLAYER_MAX) return 'flip';
   const close = v.dist <= GRAB_RANGE && v.roll < GRAB_CHANCE;
   if (def.grab && (v.turtle >= TURTLE_TIME || close)) return 'grab';
-  if (v.dist >= RUSH_BAND[0] && v.dist <= RUSH_BAND[1] && v.roll < RUSH_CHANCE) return 'rush';
+  if (boss.rush && v.dist >= RUSH_BAND[0] && v.dist <= RUSH_BAND[1] && v.roll < RUSH_CHANCE) return 'rush';
   return 'string';
 }
 
-/** Phase 1 boxes (PATTERNS.boss1); from phase 2 on he throws the heavier set. */
-export function patternFor(phase: number, roll: number): Pattern {
-  const set = phase >= 2 ? PATTERNS.boss2 : PATTERNS.boss1;
+/** A string from the phase's set. */
+export function patternFor(phase: number, roll: number, boss: BossProfile = BOSSES.crow): Pattern {
+  const set: readonly Pattern[] = PATTERNS[phaseDef(phase, boss).patterns];
   return set[Math.min(set.length - 1, Math.floor(roll * set.length))];
 }
 

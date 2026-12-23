@@ -16,6 +16,10 @@ import type { Grabs } from './Grabs';
 import type { WeaponManager } from './weapons/WeaponManager';
 import type { BossPhases } from './BossPhases';
 import type { HeatActions } from './heat/HeatActions';
+import type { FightLog } from './FightLog';
+import type { Progression } from './Progression';
+import type { StyleBook } from './StyleBook';
+import type { DifficultyDef } from './tables';
 
 export interface CombatHub {
   readonly ctx: GameContext;
@@ -32,6 +36,11 @@ export interface CombatHub {
   readonly weapons: WeaponManager;
   readonly boss: BossPhases;
   readonly heatActions: HeatActions;
+  readonly log: FightLog;
+  /** Learnt skills and unlocked styles. */
+  readonly skills: Progression;
+  readonly styles: StyleBook;
+  readonly difficulty: DifficultyDef;
   /** The player was knocked out: 'player:died' goes out once, after this frame's update. */
   playerDown(): void;
 }

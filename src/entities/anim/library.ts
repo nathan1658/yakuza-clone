@@ -7,10 +7,11 @@ import { ATTACK_CLIP_DEFS } from './clips/attacks';
 import { LOCOMOTION_CLIPS } from './clips/locomotion';
 import { REACTION_CLIP_DEFS } from './clips/reactions';
 import { SOCIAL_CLIP_DEFS } from './clips/social';
+import { STYLE_ATTACK_DEFS, STYLE_CLIP_DEFS } from './clips/styles';
 
 export const CLIP_LIBRARY = Object.fromEntries(
-  [...LOCOMOTION_CLIPS, ...ATTACK_CLIP_DEFS, ...REACTION_CLIP_DEFS, ...SOCIAL_CLIP_DEFS].map((d) => [d.name, d]),
+  [...LOCOMOTION_CLIPS, ...ATTACK_CLIP_DEFS, ...STYLE_ATTACK_DEFS, ...STYLE_CLIP_DEFS, ...REACTION_CLIP_DEFS, ...SOCIAL_CLIP_DEFS].map((d) => [d.name, d]),
 ) as Readonly<Record<AnimClip, AnimClipDef>>;
 
 /** Clips with an `impactAt` strike timing (combat syncs hits to it). */
-export const ATTACK_CLIPS: readonly AnimClip[] = ATTACK_CLIP_DEFS.map((d) => d.name as AnimClip);
+export const ATTACK_CLIPS: readonly AnimClip[] = [...ATTACK_CLIP_DEFS, ...STYLE_ATTACK_DEFS].map((d) => d.name as AnimClip);

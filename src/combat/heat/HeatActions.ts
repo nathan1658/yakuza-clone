@@ -10,6 +10,7 @@ import { wrapAngle, yawTo } from '../../core/math';
 import { CG } from '../../core/types';
 import type { AnimClip, CameraShot, CombatState, ICharacter, IWeaponProp, InputAction } from '../../core/types';
 import type { CombatHub } from '../hub';
+import { HEAT } from '../tables';
 import { fighterOf, setState, slide, type Fighter } from '../Fighter';
 import {
   selectHeatAction, type HeatActionDef, type HeatCue, type HeatQte, type HeatQuery, type HeatReaction, type HeatShot,
@@ -26,6 +27,11 @@ const WALL_REACH = 1.4;
 /** The wall probe is a raycast; ten a second is plenty for a prompt. */
 const WALL_EVERY = 0.1;
 const CHEST = 1.0;
+/** Heat 怒火連環拳 asks for once its skill is learnt. */
+const RUSH_CHEAP = 66;
+/** 山雞 joins in from this far away, if he is on his feet. */
+const MATE_REACH = 6;
+const MATE_READY: ReadonlySet<CombatState> = new Set<CombatState>(['idle', 'moving', 'attacking']);
 /** Every big blow: a near-freeze, then time eases back. */
 const BIG_BEAT = { scale: 0.05, realSec: 0.12 } as const;
 const KNOCK_SLIDE = 1.2;
@@ -47,6 +53,8 @@ interface Run {
   readonly def: HeatActionDef;
   readonly player: Fighter;
   readonly target: Fighter;
+  /** 山雞, in the double act. */
+  readonly mate: Fighter | null;
   /** The script being played: the action's own, or the finisher's miss. */
   cues: readonly HeatCue[];
   next: number;
@@ -77,6 +85,7 @@ const wallAt = new Vector3();
 /** Asked every frame near a foe, so it's filled in place rather than rebuilt. */
 const query: { -readonly [K in keyof HeatQuery]: HeatQuery[K] } = {
   heat: 0, finisher: false, isBoss: false, targetState: 'idle', grabbing: false, weapon: null, wallBehind: false,
+  style: 'brawler', styleMove: false, rushAt: 100, armedTarget: false, mateNear: false,
 };
 
 export class HeatActions {
@@ -151,6 +160,12 @@ export class HeatActions {
     query.grabbing = pf.grabbing === t;
     query.weapon = p.heldWeapon?.weaponKind ?? null;
     query.wallBehind = this.wallBehind(p, t, dt);
+    const { skills, styles } = this.hub;
+    query.style = styles.current;
+    query.styleMove = skills.has(styles.current === 'wingChun' ? 'wc_storm' : 'hg_tiger');
+    query.rushAt = skills.has('br_rush') ? RUSH_CHEAP : HEAT.max;
+    query.armedTarget = t.heldWeapon?.weaponKind === 'melon_knife' && !p.heldWeapon;
+    query.mateNear = this.mateNear(t);
     this.offer = selectHeatAction(query);
     this.offerTarget = this.offer ? t : null;
   }
@@ -173,6 +188,12 @@ export class HeatActions {
   private inReach(p: ICharacter, e: ICharacter): boolean {
     const d = Math.hypot(e.position.x - p.position.x, e.position.z - p.position.z);
     return e.isAlive() && d <= REACH && Math.abs(wrapAngle(yawTo(p.position, e.position) - p.facing)) <= HALF_ARC;
+  }
+
+  private mateNear(t: ICharacter): boolean {
+    const m = this.hub.director.ally;
+    if (!m || !MATE_READY.has(m.combatState)) return false;
+    return Math.hypot(m.position.x - t.position.x, m.position.z - t.position.z) <= MATE_REACH;
   }
 
   private wallBehind(p: ICharacter, t: ICharacter, dt: number): boolean {
@@ -218,7 +239,7 @@ export class HeatActions {
     p.teleport(foot, p.facing);
     t.faceTowards(p.position);
     const r: Run = {
-      def, player: pf, target: tf, cues: def.cues, next: 0, t: 0, duration: def.duration,
+      def, player: pf, target: tf, mate: def.withAlly ? this.callMate(t, fwd) : null, cues: def.cues, next: 0, t: 0, duration: def.duration,
       waiting: false, qteDone: false, playerLying: false, targetLying: wasDown, wallGap, crown: null, hidden: [],
       mid: new Vector3().addVectors(p.position, t.position).multiplyScalar(0.5).setY(p.position.y),
       fwd,
@@ -235,6 +256,21 @@ export class HeatActions {
     ctx.events.emit('heat:action', { actionId: def.id, nameZh: def.nameZh, nameEn: def.nameEn, targetId: t.id });
   }
 
+  /** He takes the victim from behind. */
+  private callMate(t: ICharacter, fwd: Vector3): Fighter | null {
+    const m = this.hub.director.ally;
+    if (!m) return null;
+    const f = fighterOf(m);
+    this.hub.motor.interrupt(f);
+    setState(f, 'heatLocked');
+    f.slideDur = 0;
+    foot.copy(t.position).addScaledVector(fwd, t.radius + m.radius + SPACING);
+    foot.y = m.position.y;
+    m.teleport(foot);
+    m.faceTowards(t.position);
+    return f;
+  }
+
   private advance(r: Run, dt: number): void {
     const q = r.qteDone ? undefined : r.def.qte;
     // The finisher holds at its prompt until the player answers it.
@@ -249,7 +285,8 @@ export class HeatActions {
       this.blow(r, cue);
       return;
     }
-    const f = cue.do === 'player' ? r.player : r.target;
+    const f = cue.do === 'player' ? r.player : cue.do === 'ally' ? r.mate : r.target;
+    if (!f) return;
     f.c.rig.play(cue.clip, { restart: true });
     if (f === r.target) r.targetLying = cue.clip === 'thrown';
   }
@@ -290,6 +327,7 @@ export class HeatActions {
   private weaponCue(r: Run, h: HitCue): void {
     const { weapons } = this.hub;
     if (h.weapon === 'break') weapons.breakHeld(r.player.c);
+    else if (h.weapon === 'disarm') weapons.drop(r.target.c);
     else if (h.weapon === 'coneOn') {
       r.crown = weapons.crown(r.player.c, r.target.c);
       // No head to put it on: it bursts on impact instead.
@@ -345,6 +383,7 @@ export class HeatActions {
     ctx.cameraRig.stopSequence();
     if (this.present(r.target.c)) this.settle(r.target, r.player.c, r.targetLying);
     this.settle(r.player, r.target.c, r.playerLying);
+    if (r.mate && this.present(r.mate.c)) this.hub.motor.toIdle(r.mate);
     ctx.state.transition('combat');
     // Script damage crosses the boss's thresholds too: the roar (or the kneel) comes once he's free.
     this.hub.boss.afterHit(r.target);

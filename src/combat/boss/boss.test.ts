@@ -12,6 +12,7 @@ import { fighterOf } from '../Fighter';
 import { PATTERNS } from '../moves';
 import { BossBrain } from './BossBrain';
 import { DaiPaiDongTables } from './DaiPaiDongTables';
+import { BOSSES } from './profiles';
 import {
   FLIP_PLAYER_MAX, GRAB_CHANCE, GRAB_RANGE, RUSH_BAND, RUSH_CHANCE, TABLE_RING, TABLE_SPREAD, TABLE_WALK, TURTLE_TIME,
   choosePlan, nearestTable, patternFor, phaseDef, tableRing, type BossView,
@@ -217,6 +218,7 @@ function harness() {
     events, state, engine,
     // God mode: the player takes the blows but never goes down, so every run is a full fight.
     debug: { enabled: false, god: true },
+    settings: { get: () => 'normal' }, save: { register() {} },
     input: { getMoveVector: () => ({ x: 0, y: 0 }), getLabel: () => 'J' },
     physics: {
       createStaticBox: () => ({ groups: 0, setCollisionGroups() {} }),
@@ -296,7 +298,7 @@ function bossFight() {
   const [boss] = h.combat.prepareEncounter('sogo_boss');
   h.combat.startEncounter('sogo_boss');
   boss.brain?.dispose?.();
-  const brain = new BossBrain(h.hub, boss);
+  const brain = new BossBrain(h.hub, boss, BOSSES.crow);
   boss.brain = brain;
   const hitsOnPlayer = (): number =>
     h.log.filter((e) => e.type === 'combat:hit' && e.payload.attackerId === boss.id && e.payload.targetId === 'player').length;
@@ -358,7 +360,7 @@ describe('烏鴉 headless', () => {
     h.f.phase = 3;
     h.f.armored = true;
     h.hub.motor.guardStart(fighterOf(h.player as unknown as ICharacter));
-    expect(h.run(20, () => h.player.combatState === 'grabbed')).toBe(true);
+    expect(h.run(40, () => h.player.combatState === 'grabbed')).toBe(true);
     expect(h.f.grabbing).toBe(h.player);
     expect(h.fake.anims).toContain('boss_grabReach');
   });

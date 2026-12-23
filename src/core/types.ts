@@ -142,6 +142,8 @@ export interface IGameStateMachine {
 export interface IRenderPipeline {
   render(time: GameTime): void;
   setSize(width: number, height: number, pixelRatio: number): void;
+  /** Drop the costlier effects on slower machines. */
+  setQuality?(quality: Quality): void;
   /**
    * Named full-screen effects, intensity 0..1. Two kinds:
    *  LEVELS (persist until changed; pipeline smooths towards the target):
@@ -186,6 +188,8 @@ export interface IEngine {
   setTimeScale(scale: number, realDuration?: number): void;
   addSystem(system: GameSystem): void;
   setRenderPipeline(pipeline: IRenderPipeline): void;
+  /** Resolution cap, shadows and reflections for slower machines. */
+  setQuality(quality: Quality): void;
   readonly renderPipeline: IRenderPipeline | null;
   start(): void;
   stop(): void;
@@ -204,7 +208,9 @@ export interface IEngine {
  *  pause Escape     inventory I              confirm Enter/Space/E
  *  cancel Escape/Backspace   menuUp W/↑  menuDown S/↓  menuLeft A/←  menuRight D/→
  *  choice1..4 Digit1..4      debug F3
- * Every action also has a touch source, driven by the on-screen controls.
+ *  style1..3 Digit1..3 (in a fight)   styleNext C   map M
+ * Every action also has a touch source, driven by the on-screen controls, and
+ * most have a gamepad button (Yakuza layout: X light, Y heavy, B grab, A dodge).
  */
 export type InputAction =
   | 'moveForward' | 'moveBack' | 'moveLeft' | 'moveRight'
@@ -213,6 +219,7 @@ export type InputAction =
   | 'pause' | 'inventory' | 'confirm' | 'cancel'
   | 'menuUp' | 'menuDown' | 'menuLeft' | 'menuRight'
   | 'choice1' | 'choice2' | 'choice3' | 'choice4'
+  | 'style1' | 'style2' | 'style3' | 'styleNext' | 'map'
   | 'debug';
 
 export interface IInputManager {
@@ -235,6 +242,10 @@ export interface IInputManager {
   getLabel(action: InputAction): string;
   /** The last pointer was a finger: on-screen controls are in charge. */
   readonly touch: boolean;
+  /** The last input came from a gamepad: prompts show its buttons. */
+  readonly pad: boolean;
+  /** Shake the gamepad (or the phone), if the player hasn't turned that off. Magnitudes 0..1. */
+  rumble(strong: number, weak: number, ms: number): void;
   /** On-screen button held/released. Mixes with keys like any other source. */
   setTouchButton(action: InputAction, down: boolean): void;
   /** On-screen stick, x = right, y = forward, length ≤ 1. (0, 0) = let go. */
@@ -638,9 +649,12 @@ export type AnimClip =
   | 'jab' | 'cross' | 'hook' | 'uppercut' | 'frontKick' | 'roundhouse' | 'spinKick'
   | 'heavyPunch' | 'rushPunch' | 'stomp' | 'dropKick'
   | 'weaponSwing' | 'weaponSwing2' | 'weaponOverhead' | 'weaponThrow'
-  | 'grabHold' | 'grabPunch' | 'throwToss'
+  | 'grabHold' | 'grabPunch' | 'throwToss' | 'stab'
+  // 詠春 / 洪拳 (idle stances loop; the rest are attacks)
+  | 'wcIdle' | 'wcPunchL' | 'wcPunchR' | 'wcElbow' | 'wcPalm' | 'wcKick' | 'wcFlurry'
+  | 'hgIdle' | 'hgClawR' | 'hgClawL' | 'hgTwin' | 'hgHammer' | 'hgSweep' | 'hgTiger'
   // defence / movement
-  | 'guard' | 'guardHit' | 'dodgeF' | 'dodgeB' | 'dodgeL' | 'dodgeR'
+  | 'guard' | 'guardHit' | 'parry' | 'kipUp' | 'dodgeF' | 'dodgeB' | 'dodgeL' | 'dodgeR'
   // reactions
   | 'hitLight' | 'hitHeavy' | 'hitBack' | 'stagger' | 'knockdown' | 'downed' | 'getUp' | 'ko' | 'grabbed' | 'thrown'
   // misc
@@ -705,6 +719,11 @@ export type AppearancePreset =
   | 'crow'         // 烏鴉: slicked hair, sunglasses, black leather jacket, red shirt, tattoos — big & muscular
   | 'tsGoonA' | 'tsGoonB' | 'tsGoonC' | 'tsGoonD'   // 東星 thugs (tank tops, floral shirts, bleached hair, headbands)
   | 'tsLieutenant' // 東星 enforcer (tougher mini-boss look)
+  | 'tsKnife'      // 東星刀手: wiry, bare-armed, cap down
+  | 'tsBruiser'    // 東星大隻佬: a wall in a singlet
+  | 'fai'          // 鬼仔輝: slick grey suit, gold-rimmed glasses
+  | 'daiLoB'       // 大佬B: camel jacket, watch, the boss of 銅鑼灣
+  | 'director' | 'singer'
   | 'vendorAuntie' // 咖喱魚蛋 auntie, apron
   | 'chaChaanTengBoss' | 'newsstandUncle'
   | 'fishermanUncle' // 蝦叔
@@ -771,6 +790,8 @@ export interface ICharacter extends IEntity {
   readonly desiredVelocity: Vector3;
   /** Clip used when standing still in 'normal' stance. */
   idleClip: AnimClip;
+  /** Clip used when standing still in 'combat' stance (default 'combatIdle'; fighting styles swap it). */
+  combatIdle: AnimClip;
   stance: 'normal' | 'combat';
   heldWeapon: IWeaponProp | null;
   brain: ICharacterBrain | null;
@@ -882,6 +903,12 @@ export type EncounterId =
   | 'typhoon_ambush'   // 4 goons + lieutenant at typhoon_promenade
   | 'sogo_goons'       // wave of goons before the boss
   | 'sogo_boss'        // 烏鴉哥 3-phase boss at sogo_plaza
+  | 'mole_ambush'      // 刀手 ×2 + 大隻佬 holding 山雞 behind the karaoke
+  | 'mole_tiger'       // 笑面虎 again, with a melon knife
+  | 'mole_fai'         // 鬼仔輝, the traitor
+  | 'train_wingchun'   // 蝦叔 on the pier: win = 詠春
+  | 'train_hunggar'    // 魚蛋嬸 behind her cart: win = 洪拳
+  | 'substory_film'    // the stunt team that isn't acting
   | 'substory_debt'    // 2 debt collectors
   | 'random_street';   // territory random encounter (2-4 goons)
 
@@ -891,7 +918,108 @@ export interface EncounterResult {
   moneyEarned: number;
 }
 
-export type WeaponKind = 'folding_chair' | 'traffic_cone' | 'beer_bottle' | 'wooden_stool';
+// ---------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------
+
+export type Difficulty = 'easy' | 'normal' | 'hard';
+export type Quality = 'low' | 'medium' | 'high';
+
+/** Player preferences: kept apart from save games. */
+export interface GameSettings {
+  /** Look speed multiplier, 1 = default. */
+  sensitivity: number;
+  invertY: boolean;
+  /** Sprint toggles instead of being held. */
+  sprintToggle: boolean;
+  difficulty: Difficulty;
+  quality: Quality;
+  /** Camera shake and full-screen flashes. */
+  shake: boolean;
+  vibration: boolean;
+}
+
+export interface ISettings {
+  get<K extends keyof GameSettings>(key: K): GameSettings[K];
+  set<K extends keyof GameSettings>(key: K, value: GameSettings[K]): void;
+  /** Called after any change; returns the unsubscribe function. */
+  onChange(fn: (key: keyof GameSettings) => void): () => void;
+}
+
+/** 街頭 / 詠春 / 洪拳: each has its own strings, finishers, stance and heat action. */
+export type FightingStyleId = 'brawler' | 'wingChun' | 'hungGar';
+
+export interface FightingStyleView {
+  id: FightingStyleId;
+  nameZh: string;
+  nameEn: string;
+  descZh: string;
+  /** CSS colour of the style's aura and HUD badge. */
+  color: string;
+  unlocked: boolean;
+}
+
+export type FightRank = 'S' | 'A' | 'B' | 'C';
+
+/** The report card shown after a won fight. */
+export interface FightReport {
+  encounterId: EncounterId;
+  rank: FightRank;
+  /** 0..100 */
+  score: number;
+  timeSec: number;
+  damageTaken: number;
+  bestCombo: number;
+  parries: number;
+  perfectDodges: number;
+  heatActions: number;
+  money: number;
+  exp: number;
+}
+
+export type SkillBranch = 'body' | FightingStyleId;
+
+export type SkillId =
+  | 'body1' | 'body2' | 'body3' | 'fist1' | 'fist2' | 'fist3'
+  | 'spirit1' | 'spirit2' | 'parry1' | 'parry2' | 'rise'
+  | 'br_combo' | 'br_weapon' | 'br_rush'
+  | 'wc_chain' | 'wc_flow' | 'wc_storm'
+  | 'hg_reach' | 'hg_iron' | 'hg_tiger';
+
+export interface SkillView {
+  id: SkillId;
+  branch: SkillBranch;
+  nameZh: string;
+  nameEn: string;
+  descZh: string;
+  cost: number;
+  owned: boolean;
+  /** Prerequisites met (and the style unlocked); affordable or not. */
+  open: boolean;
+  requires: SkillId | null;
+}
+
+/** 修為: experience from fights, spent on skills in the pause menu's 修煉 tab. Saved. */
+export interface IProgression {
+  /** Unspent experience. */
+  readonly exp: number;
+  /** Everything ever earned; decides the level. */
+  readonly totalExp: number;
+  readonly level: number;
+  /** The society rank that goes with the level: 藍燈籠 → 四九仔 → 草鞋 → 紅棍 → … */
+  readonly title: { zh: string; en: string };
+  /** Progress to the next level, 0..1 (1 at the cap). */
+  readonly levelProgress: number;
+  addExp(amount: number): void;
+  getSkills(): readonly SkillView[];
+  has(id: SkillId): boolean;
+  /** Returns false (no change) if it is locked, owned or too expensive. */
+  learn(id: SkillId): boolean;
+  isStyleUnlocked(id: FightingStyleId): boolean;
+  unlockStyle(id: FightingStyleId): void;
+}
+
+export type WeaponKind = 'folding_chair' | 'traffic_cone' | 'beer_bottle' | 'wooden_stool' | 'melon_knife';
 
 export interface IWeaponProp extends IEntity {
   readonly kind: 'prop';
@@ -953,6 +1081,21 @@ export interface ICombatSystem {
   setRandomEncountersEnabled(enabled: boolean): void;
   /** Weapons currently lying in the world / held. */
   getWeapons(): readonly IWeaponProp[];
+  readonly style: FightingStyleId;
+  getStyles(): readonly FightingStyleView[];
+  /** Switch style; false if it is locked, already on, or he can't right now. */
+  setStyle(id: FightingStyleId): boolean;
+  /** Next unlocked style. */
+  cycleStyle(): boolean;
+  /** Hits landed in the current combo (0 = none running). */
+  readonly combo: number;
+  readonly progress: IProgression;
+  /**
+   * Lend a character to the next fight: he fights at the player's side from
+   * the moment it starts and gets his own brain back when it ends. Null = nobody.
+   */
+  setAlly(c: ICharacter | null): void;
+  readonly ally: ICharacter | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -1182,6 +1325,16 @@ export interface GameEvents {
   'boss:phase': { bossId: string; phase: number };
   'boss:hp': { bossId: string; hp: number; maxHp: number };
   'qte:result': { success: boolean };
+  /** A won fight's report card, right after 'combat:end'. */
+  'combat:report': FightReport;
+  /** The player's combo grew (or dropped: count 0). */
+  'combat:combo': { count: number; best: number };
+  'combat:parry': { attackerId: string; position: Vector3 };
+  'combat:perfectDodge': Record<string, never>;
+  'style:changed': { style: FightingStyleId };
+  'style:unlocked': { style: FightingStyleId };
+  'exp:changed': { exp: number; level: number; delta: number; levelUp: boolean };
+  'skill:learned': { id: SkillId };
 
   'money:changed': { money: number; delta: number };
   'item:changed': { id: ItemId; count: number; delta: number };
@@ -1221,6 +1374,7 @@ export interface GameContext {
   readonly narrative: INarrative;
   readonly ui: IUIManager;
   readonly save: ISaveSystem;
+  readonly settings: ISettings;
   /** URL flags: ?debug, ?chapter=N, ?skipIntro, ?god */
   readonly debug: { enabled: boolean; chapter: number | null; skipIntro: boolean; god: boolean };
 }

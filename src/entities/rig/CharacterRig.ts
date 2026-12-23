@@ -182,7 +182,8 @@ export class CharacterRig implements ICharacterRig {
     this.placeBlob();
     if (this.flashLeft <= 0) return;
     this.flashLeft = Math.max(0, this.flashLeft - dt);
-    this.material.emissive.copy(this.flashColor).multiplyScalar(this.flashLeft / this.flashDur);
+    // Bright enough to read as a hit, dim enough that the face survives it.
+    this.material.emissive.copy(this.flashColor).multiplyScalar((0.5 * this.flashLeft) / this.flashDur);
   }
 
   dispose(): void {

@@ -24,6 +24,7 @@ function setup() {
   scene.add(player);
   const ctx = {
     engine: { camera },
+    settings: { get: (k: string) => (k === 'sensitivity' ? 1 : k === 'shake') },
     events,
     input,
     state,

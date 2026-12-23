@@ -1,5 +1,7 @@
 /**
- * 烏鴉 (東星 ・ 瘋狗烏鴉)'s fighting AI. Combat's BossPhases owns his phases
+ * The boss AI, written for 烏鴉 (東星 ・ 瘋狗烏鴉) and shared by every profile in
+ * profiles.ts (which says what each phase throws, and whether he flips tables,
+ * grabs or rushes). Combat's BossPhases owns his phases
  * (f.phase / f.armored, 'boss:phase', the roar line) and the kneel
  * (f.kneeling, the finisher prompt); this brain reads them and picks his moves:
  *  - Phase 1: a boxer. PATTERNS.boss1 strings, guards, counters (b_counter) a
@@ -27,6 +29,7 @@ import {
   FLIP_REACH, GRAB_RANGE, TABLE_WALK, choosePlan, patternFor, phaseDef, type BossPlan, type Pattern, type XZ,
 } from './bossRules';
 import { GRAB_REACH, ROAR } from './clips';
+import type { BossProfile } from './profiles';
 
 const RING = { min: 2.2, max: 3.4 } as const;
 const CIRCLE_SPEED = 0.6;
@@ -102,12 +105,13 @@ export class BossBrain implements ICharacterBrain {
   constructor(
     private readonly hub: CombatHub,
     private readonly c: ICharacter,
+    private readonly boss: BossProfile,
   ) {
     this.f = fighterOf(c);
     this.seenSerial = fighterOf(hub.ctx.entities.player).attackSerial;
     this.seenHits = this.f.hitSerial;
     this.seenPhase = Math.max(1, this.f.phase);
-    this.cooldown = between(phaseDef(this.f.phase).cooldown) * 0.5;
+    this.cooldown = between(phaseDef(this.f.phase, this.boss).cooldown) * 0.5;
     this.unsubscribe = hub.ctx.events.on('combat:hit', (e) => this.onHit(e));
   }
 
@@ -209,7 +213,7 @@ export class BossBrain implements ICharacterBrain {
     this.counter = false;
     if (flat(p.position, this.c.position) > COUNTER_RANGE || !isHittable(p.combatState, false)) return false;
     this.hub.tokens.acquire(this.c.id, true);
-    this.commit(['b_counter'], p);
+    this.commit([this.boss.counter], p);
     return true;
   }
 
@@ -218,7 +222,7 @@ export class BossBrain implements ICharacterBrain {
     const pf = fighterOf(p);
     if (pf.attackSerial === this.seenSerial) return false;
     this.seenSerial = pf.attackSerial;
-    if (pf.focus !== this.c || Math.random() >= phaseDef(this.f.phase).guardChance) return false;
+    if (pf.focus !== this.c || Math.random() >= phaseDef(this.f.phase, this.boss).guardChance) return false;
     const facing = Math.abs(wrapAngle(yawTo(this.c.position, p.position) - this.c.facing)) <= GUARD_HALF_ARC;
     if (flat(p.position, this.c.position) > GUARD_RANGE || !facing) return false;
     this.hub.motor.enemyGuard(this.f, between(GUARD_TIME));
@@ -252,7 +256,7 @@ export class BossBrain implements ICharacterBrain {
   }
 
   private otherSwinging(): boolean {
-    for (const e of this.hub.director.participants) {
+    for (const e of this.hub.director.activeEnemies) {
       if (e !== this.c && e.combatState === 'attacking') return true;
     }
     return false;
@@ -260,22 +264,22 @@ export class BossBrain implements ICharacterBrain {
 
   private decide(dist: number): BossPlan {
     const tables = DaiPaiDongTables.of(this.hub);
-    const ready = this.flipTimer <= 0 && Number.isFinite(phaseDef(this.f.phase).flipCooldown);
+    const ready = this.flipTimer <= 0 && Number.isFinite(phaseDef(this.f.phase, this.boss).flipCooldown);
     this.table = tables && ready ? tables.nearest(this.c.position, TABLE_WALK) : -1;
     const at = tables && this.table >= 0 ? tables.standing(this.table) : null;
     const plan = choosePlan({
       phase: this.f.phase, dist, flipReady: ready, turtle: this.turtle, roll: Math.random(),
       tableDist: at ? flat(at, this.c.position) : Infinity,
-    });
+    }, this.boss);
     // Nothing to flip within walking distance: look again in a moment.
     if (ready && plan !== 'flip') this.flipTimer = FLIP_RETRY;
-    if (plan === 'string') this.pattern = patternFor(this.f.phase, Math.random());
+    if (plan === 'string') this.pattern = patternFor(this.f.phase, Math.random(), this.boss);
     return plan;
   }
 
   private press(p: ICharacter, dist: number, dt: number): void {
     if (this.plan === 'flip') return this.fetchTable(p, dt);
-    if (this.plan === 'rush') return this.commit(['b_rush'], p);
+    if (this.plan === 'rush' && this.boss.rush) return this.commit([this.boss.rush], p);
     const grab = this.plan === 'grab';
     const range = grab ? GRAB_RANGE : p.radius + MOVES[this.pattern[0]].reach + ATTACK_SLACK;
     if (!this.closeIn(p, dist, dt, range)) return;
@@ -286,7 +290,7 @@ export class BossBrain implements ICharacterBrain {
   private commit(pattern: Pattern, p: ICharacter): void {
     this.plan = null;
     this.chase = 0;
-    this.cooldown = between(phaseDef(this.f.phase).cooldown);
+    this.cooldown = between(phaseDef(this.f.phase, this.boss).cooldown);
     this.hub.motor.enemyAttack(this.f, pattern, p);
   }
 
@@ -297,7 +301,7 @@ export class BossBrain implements ICharacterBrain {
     if (this.chase > CHASE_LIMIT) {
       this.plan = null;
       this.chase = 0;
-      this.cooldown = between(phaseDef(this.f.phase).cooldown);
+      this.cooldown = between(phaseDef(this.f.phase, this.boss).cooldown);
       this.hub.tokens.release(this.c.id);
       return false;
     }
@@ -323,7 +327,7 @@ export class BossBrain implements ICharacterBrain {
       return;
     }
     const i = this.table;
-    this.flipTimer = phaseDef(this.f.phase).flipCooldown;
+    this.flipTimer = phaseDef(this.f.phase, this.boss).flipCooldown;
     this.commit(['b_tableFlip'], p);
     tables.grab(i, this.f);
   }
@@ -347,7 +351,7 @@ export class BossBrain implements ICharacterBrain {
     if (this.catchable(p)) {
       this.grabT = -1;
       this.plan = null;
-      this.cooldown = between(phaseDef(this.f.phase).cooldown);
+      this.cooldown = between(phaseDef(this.f.phase, this.boss).cooldown);
       this.hub.grabs.begin(this.f, fighterOf(p));
       return true;
     }
@@ -358,7 +362,7 @@ export class BossBrain implements ICharacterBrain {
     this.grabT = -1;
     this.plan = null;
     this.still = GRAB.whiff;
-    this.cooldown = between(phaseDef(this.f.phase).cooldown);
+    this.cooldown = between(phaseDef(this.f.phase, this.boss).cooldown);
     this.hub.tokens.release(this.c.id);
     this.c.setDesiredVelocity(ZERO);
     return true;
@@ -395,11 +399,11 @@ export class BossBrain implements ICharacterBrain {
   }
 
   private walkSpeed(): number {
-    return COMBAT_MOVE_SPEED * this.c.stats.speed * phaseDef(this.f.phase).speedMul;
+    return COMBAT_MOVE_SPEED * this.c.stats.speed * phaseDef(this.f.phase, this.boss).speedMul;
   }
 
   private runSpeed(dist: number): number {
-    return dist > RUN_FROM ? RUN_SPEED * phaseDef(this.f.phase).speedMul : this.walkSpeed();
+    return dist > RUN_FROM ? RUN_SPEED * phaseDef(this.f.phase, this.boss).speedMul : this.walkSpeed();
   }
 
   private moveAlong(dx: number, dz: number, speed: number): void {

@@ -274,7 +274,7 @@ export class CameraRig implements ICameraRig, GameSystem {
 
   shake(intensity: number, duration: number): void {
     const amount = clamp(intensity, 0, 1);
-    if (amount === 0) return;
+    if (amount === 0 || !this.ctx.settings.get('shake')) return;
     // Never shorten or weaken a shake already running.
     const remaining = this.trauma > 0 ? this.trauma / this.traumaDecay : 0;
     this.trauma = Math.max(this.trauma, amount);
@@ -360,8 +360,9 @@ export class CameraRig implements ICameraRig, GameSystem {
     const d = input.getLookDelta();
     if (d.x === 0 && d.y === 0) return;
     this.mouseIdle = 0;
-    if (!this.activeLock()) this.yaw = applyMouseYaw(this.yaw, d.x, MOUSE_SENSITIVITY);
-    this.pitch = applyMousePitch(this.pitch, d.y, MOUSE_SENSITIVITY);
+    const s = MOUSE_SENSITIVITY * this.ctx.settings.get('sensitivity');
+    if (!this.activeLock()) this.yaw = applyMouseYaw(this.yaw, d.x, s);
+    this.pitch = applyMousePitch(this.pitch, this.ctx.settings.get('invertY') ? -d.y : d.y, s);
   }
 
   private computeDesired(time: GameTime): void {

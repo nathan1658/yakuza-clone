@@ -40,6 +40,36 @@ export const PRESETS: Record<Named, Look> = {
     top: 'suit', topColor: 0x2a2a30, topAccent: 0xd0d0d0, bottom: 'slacks', bottomColor: 0x2a2a30, shoeColor: 0x0e0e0e,
     accessories: ['sunglasses', 'watch'],
   },
+  tsKnife: {
+    height: 1.74, build: 'slim', skinTone: 0xb98258, hair: 'short', hairColor: 0x101010,
+    top: 'jacket', topColor: 0x5a1414, topAccent: 0x141414, bottom: 'jeans', bottomColor: 0x1c1f26, shoeColor: 0xe8e8e0,
+    accessories: ['cap', 'cigarette'],
+  },
+  tsBruiser: {
+    height: 1.96, build: 'muscular', skinTone: 0xa8734a, hair: 'bald', hairColor: 0x202020,
+    top: 'tank', topColor: 0xd8d4c8, bottom: 'slacks', bottomColor: 0x20242c, shoeColor: 0x0e0e0e,
+    accessories: ['tattooArms', 'goldChain'],
+  },
+  fai: {
+    height: 1.77, build: 'slim', skinTone: 0xe0b08a, hair: 'slick', hairColor: 0x1a1412,
+    top: 'suit', topColor: 0x8d93a0, topAccent: 0x5b1f6e, bottom: 'slacks', bottomColor: 0x8d93a0, shoeColor: 0x3a2018,
+    accessories: ['glasses', 'watch'],
+  },
+  daiLoB: {
+    height: 1.74, build: 'heavy', skinTone: 0xc68e62, hair: 'slick', hairColor: 0x3a3a3c,
+    top: 'suit', topColor: 0xa8845a, topAccent: 0x1c1c1c, bottom: 'slacks', bottomColor: 0x262220, shoeColor: 0x1a120c,
+    accessories: ['goldChain', 'watch'],
+  },
+  director: {
+    height: 1.7, build: 'normal', skinTone: 0xd09a70, hair: 'long', hairColor: 0x2a2220,
+    top: 'vest', topColor: 0x6e6a48, topAccent: 0xe8e8e0, bottom: 'jeans', bottomColor: 0x3a4a5a, shoeColor: 0x5a4030,
+    accessories: ['glasses', 'cap'],
+  },
+  singer: {
+    height: 1.66, build: 'slim', female: true, skinTone: 0xe6b894, hair: 'perm', hairColor: 0x3a1c14,
+    top: 'jacket', topColor: 0xb0246a, topAccent: 0x1a1a1a, bottom: 'skirt', bottomColor: 0x18181c, shoeColor: 0xb0246a,
+    accessories: ['earring'],
+  },
   vendorAuntie: {
     height: 1.56, build: 'heavy', female: true, skinTone: 0xd6a07a, hair: 'perm', hairColor: 0x2a2018,
     top: 'apron', under: 'tshirt', topColor: 0x6f8fb0, topAccent: 0xc86a7a, bottom: 'slacks', bottomColor: 0x3a3a44, shoeColor: 0x2a2a2a,

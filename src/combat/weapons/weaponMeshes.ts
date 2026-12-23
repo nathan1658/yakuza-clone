@@ -99,11 +99,28 @@ function bottle(): Blueprint {
   };
 }
 
+/** 西瓜刀: a long flat blade, square at the tip, on a taped handle. */
+function knife(): Blueprint {
+  const steel = mat(0xc4ccd4, 0.22, 0.9);
+  const tape = mat(0x7d1d1d, 0.85);
+  return {
+    half: [0.03, 0.27, 0.012],
+    grip: [0, -0.21, 0],
+    parts: [
+      { geo: box(0.055, 0.4, 0.006), mat: steel, at: [0, 0.07, 0] },
+      { geo: box(0.012, 0.4, 0.009), mat: steel, at: [-0.026, 0.07, 0] },
+      { geo: box(0.03, 0.14, 0.022), mat: tape, at: [0, -0.2, 0] },
+      { geo: box(0.036, 0.014, 0.028), mat: steel, at: [0, -0.13, 0] },
+    ],
+  };
+}
+
 const BUILDERS: Readonly<Record<WeaponKind, () => Blueprint>> = {
   folding_chair: chair,
   wooden_stool: stool,
   traffic_cone: cone,
   beer_bottle: bottle,
+  melon_knife: knife,
 };
 
 /** Geometry and materials are built once per kind and shared by every copy. */

@@ -2,10 +2,10 @@
  * Combat tuning as data. Every number that shapes the feel of a fight lives
  * here so balancing never means hunting through runtime code.
  */
-import type { AppearancePreset, CharacterRole, CombatStats } from '../core/types';
+import type { AnimClip, AppearancePreset, CharacterRole, CombatStats, Difficulty, WeaponKind } from '../core/types';
+import type { PatternId } from './moves';
 
 export const PLAYER_ID = 'player';
-export const BOSS_ID = 'boss_crow';
 
 /** Locomotion speed (m/s, before stats.speed) while circling in a fight. */
 export const COMBAT_MOVE_SPEED = 3.2;
@@ -45,6 +45,24 @@ export const DODGE = {
   perfectTo: 0.15,
 } as const;
 
+/**
+ * Parry: raise the guard just before a strike lands. The attacker is thrown
+ * wide open and the next blow within `counter` seconds hits `mul` times as hard.
+ */
+export const PARRY = {
+  window: 0.2,
+  /** Seconds before the next press can parry again. */
+  rest: 0.45,
+  stagger: 1.15,
+  counter: 1.1,
+  mul: 1.6,
+  mulSkill: 2.2,
+  slowmo: { scale: 0.25, dur: 0.45 },
+} as const;
+
+/** 鯉魚打挺: seconds on the floor before it may be used. */
+export const KIPUP = { after: 0.12, dur: 0.55 } as const;
+
 export const HEAT = {
   max: 100,
   /** One heat action's worth: the [F] prompt appears from here. */
@@ -54,6 +72,7 @@ export const HEAT = {
   heavy: 6,
   weapon: 8,
   perfectDodge: 10,
+  parry: 14,
   takeHit: -6,
   /** Seconds without gaining heat before it starts draining (only in a fight). */
   drainDelay: 8,
@@ -72,7 +91,9 @@ export const PERFECT_DODGE_SLOWMO = { scale: 0.35, dur: 0.6 } as const;
 /** Final-blow slow motion when an encounter is won. */
 export const VICTORY_SLOWMO = { scale: 0.25, dur: 1.0 } as const;
 
-export type ArchetypeId = 'goon' | 'lieutenant' | 'collector' | 'boss';
+export type ArchetypeId =
+  | 'goon' | 'knifer' | 'bruiser' | 'lieutenant' | 'collector'
+  | 'tiger' | 'fai' | 'shrimp' | 'auntie' | 'boss';
 
 export interface Archetype {
   displayName: string;
@@ -92,6 +113,16 @@ export interface Archetype {
    * than this many others are standing, or until someone lands a blow on him.
    */
   holdBack?: number;
+  /** His strings (a held street weapon overrides them). */
+  patterns: PatternId;
+  /** What he has in his hand when he turns up. */
+  weapon?: WeaponKind;
+  /** Stance he waits in (default the boxing guard). */
+  idle?: AnimClip;
+  /** Too big to be grabbed unless he is reeling. */
+  heavy?: boolean;
+  /** Experience for beating him. */
+  exp: number;
 }
 
 export const ARCHETYPES: Readonly<Record<ArchetypeId, Archetype>> = {
@@ -104,6 +135,35 @@ export const ARCHETYPES: Readonly<Record<ArchetypeId, Archetype>> = {
     guardChance: 0.15,
     pickupChance: 0.2,
     cooldown: [2.0, 3.6],
+    patterns: 'goon',
+    exp: 40,
+  },
+  knifer: {
+    displayName: '東星刀手',
+    role: 'enemy',
+    presets: ['tsKnife'],
+    stats: { power: 1, defense: 1.05, speed: 1.15, poise: 0 },
+    reservedToken: false,
+    guardChance: 0.05,
+    pickupChance: 0,
+    cooldown: [1.8, 3.2],
+    patterns: 'knife',
+    weapon: 'melon_knife',
+    exp: 60,
+  },
+  bruiser: {
+    displayName: '東星大隻佬',
+    role: 'enemy',
+    presets: ['tsBruiser'],
+    stats: { power: 1.1, defense: 0.85, speed: 0.8, poise: 55 },
+    reservedToken: true,
+    guardChance: 0,
+    pickupChance: 0,
+    cooldown: [2.4, 4.0],
+    patterns: 'bruiser',
+    idle: 'hgIdle',
+    heavy: true,
+    exp: 120,
   },
   lieutenant: {
     displayName: '笑面虎',
@@ -117,6 +177,8 @@ export const ARCHETYPES: Readonly<Record<ArchetypeId, Archetype>> = {
     cooldown: [1.6, 3.0],
     // Watches his boys work the player over, then steps in (or the moment he's hit).
     holdBack: 0,
+    patterns: 'lieutenant',
+    exp: 200,
   },
   collector: {
     displayName: '收數佬',
@@ -127,6 +189,60 @@ export const ARCHETYPES: Readonly<Record<ArchetypeId, Archetype>> = {
     guardChance: 0.25,
     pickupChance: 0,
     cooldown: [1.4, 3.0],
+    patterns: 'goon',
+    exp: 60,
+  },
+  tiger: {
+    displayName: '笑面虎',
+    role: 'boss',
+    presets: ['tsLieutenant'],
+    stats: { power: 1, defense: 0.85, speed: 1.12, poise: 45 },
+    reservedToken: true,
+    guardChance: 0.3,
+    pickupChance: 0,
+    cooldown: [0.9, 1.8],
+    patterns: 'tiger1',
+    weapon: 'melon_knife',
+    exp: 400,
+  },
+  fai: {
+    displayName: '鬼仔輝',
+    role: 'boss',
+    presets: ['fai'],
+    stats: { power: 1, defense: 0.9, speed: 1.15, poise: 35 },
+    reservedToken: true,
+    guardChance: 0.45,
+    pickupChance: 0,
+    cooldown: [0.9, 1.7],
+    patterns: 'fai1',
+    idle: 'wcIdle',
+    exp: 400,
+  },
+  shrimp: {
+    displayName: '蝦叔',
+    role: 'boss',
+    presets: ['fishermanUncle'],
+    stats: { power: 0.5, defense: 1, speed: 1.1, poise: 30 },
+    reservedToken: true,
+    guardChance: 0.5,
+    pickupChance: 0,
+    cooldown: [1.2, 2.2],
+    patterns: 'shrimp',
+    idle: 'wcIdle',
+    exp: 200,
+  },
+  auntie: {
+    displayName: '魚蛋嬸',
+    role: 'boss',
+    presets: ['vendorAuntie'],
+    stats: { power: 0.6, defense: 0.85, speed: 0.9, poise: 60 },
+    reservedToken: true,
+    guardChance: 0.2,
+    pickupChance: 0,
+    cooldown: [1.4, 2.6],
+    patterns: 'auntie',
+    idle: 'hgIdle',
+    exp: 300,
   },
   boss: {
     displayName: '烏鴉',
@@ -138,24 +254,22 @@ export const ARCHETYPES: Readonly<Record<ArchetypeId, Archetype>> = {
     guardChance: 0.35,
     pickupChance: 0,
     cooldown: [0.8, 1.6],
+    patterns: 'boss1',
+    exp: 800,
   },
+};
+
+export interface DifficultyDef {
+  /** Damage the player takes. */
+  readonly hurt: number;
+  readonly enemyHp: number;
+  readonly aggression: number;
+}
+export const DIFFICULTY: Readonly<Record<Difficulty, DifficultyDef>> = {
+  easy: { hurt: 0.6, enemyHp: 0.85, aggression: 0.85 },
+  normal: { hurt: 1, enemyHp: 1, aggression: 1 },
+  hard: { hurt: 1.4, enemyHp: 1.2, aggression: 1.25 },
 };
 
 /** How many enemies may be winding up an attack on the player at once. */
 export const MAX_ATTACK_TOKENS = 2;
-
-/** Boss tuning per phase (index = phase - 1). */
-export const BOSS_PHASES = [
-  { cooldown: [0.8, 1.6], guardChance: 0.35, speedMul: 1, armor: false, flipCooldown: Infinity, grab: false },
-  { cooldown: [0.7, 1.4], guardChance: 0.3, speedMul: 1, armor: true, flipCooldown: 8, grab: false },
-  { cooldown: [0.5, 1.1], guardChance: 0.25, speedMul: 1.15, armor: true, flipCooldown: 5, grab: true },
-] as const;
-
-export const BOSS_LINES = {
-  speaker: '烏鴉',
-  phase2: '好！有啲料到！不過我烏鴉唔係講玩㗎！',
-  phase3: '仆街！今晚唔係你死就係我亡！',
-  kneel: '……咳…你…你好嘢……',
-} as const;
-
-export const BOSS_BAR = { name: '烏鴉', title: '東星 ・ 瘋狗烏鴉' } as const;

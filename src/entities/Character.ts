@@ -75,6 +75,7 @@ export class Character implements ICharacter {
   stateTime = 0;
   facing: number;
   idleClip: AnimClip;
+  combatIdle: AnimClip = 'combatIdle';
   stance: 'normal' | 'combat' = 'normal';
   heldWeapon: IWeaponProp | null = null;
   brain: ICharacterBrain | null = null;
@@ -266,7 +267,7 @@ export class Character implements ICharacter {
     }
     const a = this.rig.animator;
     if (!a.looping && !a.finished) return;
-    const clip = locomotionClip(this.stance, this.idleClip, d.x, d.z, this.facing);
+    const clip = locomotionClip(this.stance, this.idleClip, d.x, d.z, this.facing, this.combatIdle);
     a.play(CLIP_LIBRARY[clip], clip === this.idleClip ? LOOP : KEEP);
     a.rate = locomotionRate(clip, speed);
   }

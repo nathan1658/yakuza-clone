@@ -4,17 +4,19 @@
  */
 import { Vector3 } from 'three';
 import { yawTo } from '../core/math';
-import type { EncounterId, EncounterResult, ICharacter } from '../core/types';
+import type { EncounterId, EncounterResult, ICharacter, ICharacterBrain } from '../core/types';
 import type { CombatHub } from './hub';
 import { fighterOf } from './Fighter';
 import { Arena } from './Arena';
-import { EnemyBrain, type Pattern } from './ai/EnemyBrain';
+import { AllyBrain } from './ai/AllyBrain';
+import { EnemyBrain } from './ai/EnemyBrain';
 import { BossBrain } from './boss/BossBrain';
 import { DaiPaiDongTables } from './boss/DaiPaiDongTables';
 import { arenaRadiusFor } from './arenaGeometry';
-import { ENCOUNTERS, resolveWaves, rewardFor, type EncounterDef, type EnemySpec } from './encounters';
-import { PATTERNS } from './moves';
-import { ARCHETYPES, BOSS_BAR, BOSS_ID, VICTORY_SLOWMO, type ArchetypeId } from './tables';
+import { bossFor } from './boss/profiles';
+import { ENCOUNTERS, expFor, parTime, resolveWaves, rewardFor, type EncounterDef, type EnemySpec } from './encounters';
+import { setArchetype } from './roster';
+import { ARCHETYPES, VICTORY_SLOWMO } from './tables';
 
 type Phase = 'prepared' | 'running' | 'victory';
 
@@ -35,12 +37,6 @@ interface Corpse {
   t: number;
 }
 
-const PATTERNS_OF: Readonly<Record<Exclude<ArchetypeId, 'boss'>, readonly Pattern[]>> = {
-  goon: PATTERNS.goon,
-  lieutenant: PATTERNS.lieutenant,
-  collector: PATTERNS.goon,
-};
-
 const FIRST_WAVE_RING: readonly [number, number] = [2.5, 5];
 const LATER_WAVE_RING = { min: 11, max: 13 } as const;
 const NEXT_WAVE_DELAY = 1;
@@ -56,6 +52,10 @@ export class EncounterDirector {
   /** Everyone whose combat motor should tick: the running fight's cast plus bodies still lying around. */
   readonly participants: ICharacter[] = [];
   readonly arena: Arena;
+  /** Who will fight beside the player when the next fight starts (setAlly). */
+  mate: ICharacter | null = null;
+  private mateBrain: ICharacterBrain | null = null;
+  private mateIn = false;
   private current: Encounter | null = null;
   private readonly waiters = new Map<EncounterId, ((r: EncounterResult) => void)[]>();
   private readonly corpses: Corpse[] = [];
@@ -74,9 +74,21 @@ export class EncounterDirector {
     return this.current && this.current.phase !== 'prepared' ? this.current.def.id : null;
   }
 
+  /** The player's mate, while he is in the fight. */
+  get ally(): ICharacter | null {
+    return this.mateIn ? this.mate : null;
+  }
+
   /** How hard the thugs of the current fight press (1 = the first alley). */
   get aggression(): number {
-    return this.current?.def.aggression ?? 1;
+    return (this.current?.def.aggression ?? 1) * this.hub.difficulty.aggression;
+  }
+
+  /** Lend a mate to the next fight, or take him back. */
+  setMate(c: ICharacter | null): void {
+    if (c === this.mate) return;
+    this.mateOut();
+    this.mate = c;
   }
 
   get isBossFight(): boolean {
@@ -119,12 +131,14 @@ export class EncounterDirector {
     for (const e of enc.enemies) e.stance = 'combat';
     // A street ambush rings in wherever the player stands now, not where the thugs were rolled.
     if (!enc.def.location) enc.center.copy(ctx.entities.player.position);
+    this.hub.log.begin();
+    this.mateJoins();
     // The HUD reads the roster in the same frame the fight starts.
     this.rebuildLists();
     this.arena.build(enc.center, this.ringRadius(enc));
     ctx.events.emit('combat:start', { encounterId: id, enemyIds: enc.enemies.map((e) => e.id), isBoss: enc.def.isBoss });
-    if (enc.def.isBoss) this.bossIntro(enc);
-    else if (enc.def.toast) ctx.ui.toast(enc.def.toast, 'warning');
+    this.raiseBar(enc);
+    if (enc.def.toast) ctx.ui.toast(enc.def.toast, 'warning');
     if (!ctx.state.transition('combat', { encounterId: id })) {
       console.warn(`[combat] could not enter 'combat' from '${ctx.state.mode}'`);
     }
@@ -169,6 +183,7 @@ export class EncounterDirector {
     this.corpses.length = 0;
     this.participants.length = 0;
     if (enc?.def.isBoss) this.hub.ctx.ui.hideBossBar();
+    this.mateOut();
     return enc && enc.phase !== 'prepared' ? enc.def.id : null;
   }
 
@@ -183,11 +198,46 @@ export class EncounterDirector {
 
   // -------------------------------------------------------------------------
 
-  private bossIntro(enc: Encounter): void {
+  /** The first boss on the field gets the bar at the top of the screen, and his phases. */
+  private raiseBar(enc: Encounter): void {
     const { ctx } = this.hub;
-    ctx.ui.showBossBar(BOSS_BAR.name, BOSS_BAR.title);
-    DaiPaiDongTables.of(this.hub)?.spawn(enc.center, ctx.entities.player.position);
-    for (const e of enc.enemies) if (e.role === 'boss') this.hub.boss.begin(e);
+    for (const e of enc.enemies) {
+      const f = fighterOf(e);
+      if (!f.boss || f.phase > 0) continue;
+      ctx.ui.showBossBar(f.boss.name, f.boss.title);
+      if (f.boss.phases.some((p) => Number.isFinite(p.flipCooldown))) {
+        DaiPaiDongTables.of(this.hub)?.spawn(enc.center, ctx.entities.player.position);
+      }
+      this.hub.boss.begin(e, f.boss);
+      return;
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 山雞
+
+  private mateJoins(): void {
+    const c = this.mate;
+    if (!c || this.mateIn || !c.isAlive()) return;
+    this.mateIn = true;
+    this.mateBrain = c.brain;
+    c.brain = new AllyBrain(this.hub, c);
+    c.stance = 'combat';
+    c.hp = c.maxHp;
+    fighterOf(c).isAlly = true;
+    this.hub.motor.reset(fighterOf(c));
+  }
+
+  private mateOut(): void {
+    const c = this.mate;
+    if (!c || !this.mateIn) return;
+    this.mateIn = false;
+    c.brain = this.mateBrain;
+    this.mateBrain = null;
+    c.stance = 'normal';
+    c.hp = c.maxHp;
+    fighterOf(c).isAlly = false;
+    this.hub.motor.reset(fighterOf(c));
   }
 
   private nextWave(enc: Encounter, dt: number): void {
@@ -198,8 +248,9 @@ export class EncounterDirector {
     const r = Math.min(LATER_WAVE_RING.min, this.arena.radius - 2);
     const fresh = this.spawnWave(enc, r, Math.min(LATER_WAVE_RING.max, this.arena.radius - 1));
     for (const e of fresh) e.stance = 'combat';
+    this.raiseBar(enc);
     this.hub.ctx.audio.playSfx('enemy_alert', { position: fresh[0]?.position });
-    this.hub.ctx.ui.toast('又嚟多班！', 'warning');
+    this.hub.ctx.ui.toast(enc.def.waveToasts?.[enc.waveIndex - 1] ?? '又嚟多班！', 'warning');
   }
 
   private beginVictory(enc: Encounter): void {
@@ -217,7 +268,10 @@ export class EncounterDirector {
     this.arena.remove();
     this.hub.lock.clear();
     const count = enc.enemies.length;
-    const money = rewardFor(enc.def, count, Math.random);
+    const report = this.hub.log.report(
+      enc.def.id, parTime(enc.waves), rewardFor(enc.def, count, Math.random), expFor(enc.waves),
+    );
+    const money = report.money;
     if (money > 0) {
       ctx.inventory.addMoney(money);
       ctx.ui.toast(`+HK$${money.toLocaleString('en-US')}`, 'money');
@@ -228,15 +282,19 @@ export class EncounterDirector {
     const p = ctx.entities.player;
     if (p.isAlive() && (p.combatState === 'idle' || p.combatState === 'moving')) p.playAnim('victory', { restart: true });
     ctx.state.transition('freeRoam');
+    this.mateOut();
+    this.hub.skills.addExp(report.exp);
+    // The report card goes up before the story's waiters move on.
+    ctx.events.emit('combat:report', report);
     this.announce(enc.def.id, true, money);
   }
 
-  /** The beaten stay down for a while; 烏鴉 stays until the story is done with him. */
+  /** The beaten stay down for a while; a boss stays until the story is done with him. */
   private bury(e: ICharacter): void {
     e.stance = 'normal';
     e.brain?.dispose?.();
     e.brain = null;
-    if (e.id !== BOSS_ID) this.corpses.push({ id: e.id, t: CORPSE_TIME });
+    if (!fighterOf(e).boss) this.corpses.push({ id: e.id, t: CORPSE_TIME });
   }
 
   private tickCorpses(dt: number): void {
@@ -259,6 +317,7 @@ export class EncounterDirector {
         if (enc.phase === 'running' && e.isAlive()) this.activeEnemies.push(e);
       }
     }
+    if (this.mateIn && this.mate) this.participants.push(this.mate);
     for (const c of this.corpses) {
       const e = this.hub.ctx.entities.getCharacter(c.id);
       if (e) this.participants.push(e);
@@ -303,7 +362,8 @@ export class EncounterDirector {
   private spawnEnemy(spec: EnemySpec, at: Vector3, face: Vector3): ICharacter {
     const { entities } = this.hub.ctx;
     const arch = ARCHETYPES[spec.archetype];
-    const id = spec.archetype === 'boss' ? BOSS_ID : `enemy_${++this.serial}`;
+    const boss = bossFor(spec.archetype);
+    const id = boss ? boss.id : `enemy_${++this.serial}`;
     if (entities.getCharacter(id)) entities.despawn(id);
     const c = entities.spawnCharacter({
       id,
@@ -313,15 +373,16 @@ export class EncounterDirector {
       appearance: arch.presets[Math.floor(Math.random() * arch.presets.length)],
       position: at.clone(),
       yaw: yawTo(at, face),
-      maxHp: spec.hp,
+      maxHp: Math.round(spec.hp * this.hub.difficulty.enemyHp),
       stats: { ...arch.stats },
     });
     c.stance = 'normal';
-    fighterOf(c);
-    if (spec.weapon) this.hub.weapons.give(c, spec.weapon);
-    c.brain = spec.archetype === 'boss'
-      ? new BossBrain(this.hub, c)
-      : new EnemyBrain(this.hub, c, arch, PATTERNS_OF[spec.archetype]);
+    if (arch.idle) c.combatIdle = arch.idle;
+    fighterOf(c).boss = boss;
+    setArchetype(c, spec.archetype);
+    const weapon = spec.weapon ?? arch.weapon;
+    if (weapon) this.hub.weapons.give(c, weapon);
+    c.brain = boss ? new BossBrain(this.hub, c, boss) : new EnemyBrain(this.hub, c, arch);
     return c;
   }
 }

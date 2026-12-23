@@ -122,6 +122,12 @@ const HOTSPOTS = [
 const ENEMIES: Record<EncounterId, Array<[string, string]>> = {
   prologue_alley: [['goon_a', '東星打仔'], ['goon_b', '東星打仔'], ['goon_c', '東星打仔']],
   typhoon_ambush: [['tiger', '笑面虎'], ['goon_d', '東星打仔']],
+  train_wingchun: [['boss_shrimp', '蝦叔']],
+  train_hunggar: [['boss_auntie', '魚蛋嬸']],
+  mole_ambush: [['goon_g', '東星打仔'], ['goon_h', '東星刀手']],
+  mole_tiger: [['boss_tiger', '笑面虎']],
+  mole_fai: [['boss_fai', '鬼仔輝']],
+  substory_film: [['goon_i', '武師'], ['goon_j', '武師']],
   sogo_goons: [['goon_e', '東星打仔'], ['goon_f', '東星打仔']],
   sogo_boss: [['boss_crow', '烏鴉']],
   substory_debt: [['collector_a', '收數佬'], ['collector_b', '收數佬']],

@@ -7,12 +7,14 @@ import {
   WebGLRenderer,
 } from 'three';
 import { FIXED_DT } from './types';
-import type { GameSystem, GameTime, IEngine, IInputManager, IPhysicsWorld, IRenderPipeline } from './types';
+import type { Mesh } from 'three';
+import type { GameSystem, GameTime, IEngine, IInputManager, IPhysicsWorld, IRenderPipeline, Quality } from './types';
 import { FixedStepAccumulator, TimeScaleSchedule } from './FrameTiming';
 
 const MAX_FIXED_STEPS = 5;
 const MAX_REAL_DT = 0.1;
-const MAX_PIXEL_RATIO = 1.5;
+/** Resolution cap per quality setting. */
+const PIXEL_RATIO: Readonly<Record<Quality, number>> = { low: 0.75, medium: 1, high: 1.5 };
 const BASE_FOV = 55;
 
 type Phase = 'fixedUpdate' | 'update' | 'lateUpdate';
@@ -35,6 +37,7 @@ export class GameEngine implements IEngine {
   private width = 1;
   private height = 1;
   private pixelRatio = 1;
+  private quality: Quality = 'high';
 
   constructor(
     private readonly container: HTMLElement,
@@ -147,6 +150,19 @@ export class GameEngine implements IEngine {
     }
   }
 
+  setQuality(quality: Quality): void {
+    this.quality = quality;
+    this.renderer.shadowMap.enabled = quality !== 'low';
+    this.pipeline?.setQuality?.(quality);
+    // Whether a material samples the shadow map is compiled into it.
+    this.scene.traverse((o) => {
+      const m = (o as Mesh).material;
+      if (Array.isArray(m)) for (const x of m) x.needsUpdate = true;
+      else if (m) m.needsUpdate = true;
+    });
+    this.resize();
+  }
+
   private render(): void {
     const pipeline = this.pipeline;
     if (!pipeline) {
@@ -176,7 +192,7 @@ export class GameEngine implements IEngine {
     if (w === 0 || h === 0) return;
     this.width = w;
     this.height = h;
-    this.pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
+    this.pixelRatio = Math.min(window.devicePixelRatio || 1, PIXEL_RATIO[this.quality]);
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;

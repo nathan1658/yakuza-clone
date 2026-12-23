@@ -37,6 +37,10 @@ export const WEAPONS: Readonly<Record<WeaponKind, WeaponSpec>> = {
     displayName: '啤酒樽', durability: 1, damageMul: 1.2, hitSfx: 'bottle_smash', breakSfx: ['bottle_smash', 'glass_break'],
     mass: 0.6, restTilt: Math.PI, shards: 7, shardSize: 0.035,
   },
+  melon_knife: {
+    displayName: '西瓜刀', durability: 8, damageMul: 1.15, hitSfx: 'knife_slash', breakSfx: ['metal_clang'],
+    mass: 1, restTilt: -Math.PI / 2, shards: 3, shardSize: 0.05,
+  },
 };
 
 /** Durability left after `wear`; a weapon at 0 breaks. */

@@ -5,7 +5,7 @@
  */
 import { Vector3 } from 'three';
 import { turnTowards } from '../core/math';
-import type { CombatAction, GameContext, GameTime, IInputManager, InputAction } from '../core/types';
+import type { CombatAction, FightingStyleId, GameContext, GameTime, IInputManager, InputAction } from '../core/types';
 import type { Character } from './Character';
 import { approach, cameraRelative } from './motion';
 
@@ -16,6 +16,15 @@ const DECEL = 36;
 const TURN_RATE = 12;
 const LOCK_TURN_RATE = 16;
 const FACE_MIN_SPEED_SQ = 0.04;
+
+/** A press the fight can't take yet (reeling, landing a dodge) is retried this long. */
+const BUFFER_SEC = 0.28;
+
+const STYLE_KEYS: ReadonlyArray<readonly [InputAction, FightingStyleId]> = [
+  ['style1', 'brawler'],
+  ['style2', 'wingChun'],
+  ['style3', 'hungGar'],
+];
 
 /** Combat-only presses that map straight onto a combat request. */
 const COMBAT_PRESSES: ReadonlyArray<readonly [InputAction, CombatAction]> = [
@@ -35,6 +44,9 @@ export class PlayerController {
   private readonly want = new Vector3();
   private driving = false;
   private guarding = false;
+  private sprinting = false;
+  private pending: CombatAction | null = null;
+  private pendingLeft = 0;
 
   constructor(
     private readonly ctx: GameContext,
@@ -50,7 +62,8 @@ export class PlayerController {
     if (!active) return this.release();
     this.driving = true;
     this.move(time.dt, inCombat);
-    if (inCombat) this.combatInput();
+    if (inCombat) this.combatInput(time.realDt);
+    else this.pending = null;
     this.interact();
   }
 
@@ -60,7 +73,7 @@ export class PlayerController {
       this.vel.copy(player.desiredVelocity);
       return;
     }
-    const speed = SPEEDS[inCombat ? 'combat' : 'freeRoam'][ctx.input.isDown('sprint') ? 1 : 0];
+    const speed = SPEEDS[inCombat ? 'combat' : 'freeRoam'][this.sprint() ? 1 : 0];
     this.intent(speed);
     approach(this.vel, this.want, (this.want.lengthSq() > this.vel.lengthSq() ? ACCEL : DECEL) * dt);
     player.setDesiredVelocity(this.vel);
@@ -71,25 +84,52 @@ export class PlayerController {
     }
   }
 
+  /** Held, or (by preference) a toggle that lasts until the player stops. */
+  private sprint(): boolean {
+    const { input, settings } = this.ctx;
+    if (!settings.get('sprintToggle')) return input.isDown('sprint');
+    if (input.wasPressed('sprint')) this.sprinting = !this.sprinting;
+    const m = input.getMoveVector();
+    if (m.x === 0 && m.y === 0) this.sprinting = false;
+    return this.sprinting;
+  }
+
   /** Camera-relative input scaled to `speed` × stats.speed, into `want`. */
   private intent(speed: number): Vector3 {
     const m = this.ctx.input.getMoveVector();
     return cameraRelative(m.x, m.y, this.ctx.cameraRig.getYaw(), this.want).multiplyScalar(speed * this.player.stats.speed);
   }
 
-  private combatInput(): void {
+  private combatInput(realDt: number): void {
     const { input, combat } = this.ctx;
     const p = this.player;
-    for (const [action, request] of COMBAT_PRESSES) if (take(input, action)) combat.requestAction(p, request);
-    if (take(input, 'grab')) combat.requestAction(p, p.heldWeapon ? 'throwWeapon' : 'grab');
+    for (const [action, request] of COMBAT_PRESSES) if (take(input, action)) this.ask(request);
+    if (take(input, 'grab')) this.ask(p.heldWeapon ? 'throwWeapon' : 'grab');
     if (take(input, 'dodge')) {
       p.setDesiredVelocity(this.intent(SPEEDS.combat[0]));
-      combat.requestAction(p, 'dodge');
+      this.ask('dodge');
     }
+    for (const [action, id] of STYLE_KEYS) if (take(input, action)) combat.setStyle(id);
+    if (take(input, 'styleNext')) combat.cycleStyle();
+    this.retry(realDt);
     if (take(input, 'lockOn')) combat.toggleLockOn();
     if (take(input, 'cycleTarget')) combat.cycleLockTarget();
     if (take(input, 'guard')) this.setGuard(true);
     else if (this.guarding && !input.isDown('guard')) this.setGuard(false);
+  }
+
+  /** Send a request; one the fight turns down right now waits its turn. */
+  private ask(request: CombatAction): void {
+    this.pending = null;
+    if (this.ctx.combat.requestAction(this.player, request)) return;
+    this.pending = request;
+    this.pendingLeft = BUFFER_SEC;
+  }
+
+  private retry(realDt: number): void {
+    if (!this.pending) return;
+    this.pendingLeft -= realDt;
+    if (this.pendingLeft <= 0 || this.ctx.combat.requestAction(this.player, this.pending)) this.pending = null;
   }
 
   private interact(): void {

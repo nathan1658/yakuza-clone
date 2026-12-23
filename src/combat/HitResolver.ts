@@ -10,10 +10,12 @@ import { fighterOf, type Fighter } from './Fighter';
 import { isHittable, strikeScore } from './hitTest';
 import type { MoveDef } from './moves';
 import {
-  applyBackHit, clampBossHp, computeDamage, dodgeOutcome, isFrontal, reactionForHit, resolveReaction, splitDamage,
+  applyBackHit, clampBossHp, computeDamage, dodgeOutcome, isFrontal, isParry, reactionForHit, resolveReaction, splitDamage,
   type ReactionResult,
 } from './rules';
-import { HEAT, HITSTOP, PERFECT_DODGE_SLOWMO, POISE_RESET } from './tables';
+import { MOVES } from './moves';
+import { STYLES } from './styles';
+import { HEAT, HITSTOP, PARRY, PERFECT_DODGE_SLOWMO, POISE_RESET } from './tables';
 import type { ImpactKind } from './vfx/ImpactVfx';
 import { WEAPONS } from './weapons/weaponData';
 
@@ -50,15 +52,25 @@ export class HitResolver {
       return;
     }
     const o = this.weaponOptions(a, m);
-    const landed = !f.isPlayer ? this.strikePlayer(a, m, index, count, o)
+    const landed = !f.isPlayer && !f.isAlly ? this.strikeUs(f, m, index, count, o)
       : m.multi ? this.strikeAll(a, m, index, count, o)
         : this.strikeBest(a, m, index, count, o);
     if (landed && m.wear > 0) this.hub.weapons.wear(a, m.wear);
   }
 
-  private strikePlayer(a: ICharacter, m: MoveDef, index: number, count: number, o: HitOptions): boolean {
+  /** An enemy's blow: whoever he was after, or whoever else of ours it reaches. */
+  private strikeUs(f: Fighter, m: MoveDef, index: number, count: number, o: HitOptions): boolean {
+    const a = f.c;
     const p = this.hub.ctx.entities.player;
-    return this.reach(a, p, m) < Infinity && this.applyHit(a, p, m, index, count, o);
+    const ally = this.hub.director.ally;
+    const onPlayer = this.reach(a, p, m);
+    const onAlly = ally ? this.reach(a, ally, m) : Infinity;
+    if (m.multi || !ally) {
+      const hitPlayer = onPlayer < Infinity && this.applyHit(a, p, m, index, count, o);
+      return (ally !== null && onAlly < Infinity && this.applyHit(a, ally, m, index, count, o)) || hitPlayer;
+    }
+    const t = f.focus === ally ? (onAlly < Infinity ? ally : p) : onPlayer < Infinity ? p : ally;
+    return (t === p ? onPlayer : onAlly) < Infinity && this.applyHit(a, t, m, index, count, o);
   }
 
   private strikeAll(a: ICharacter, m: MoveDef, index: number, count: number, o: HitOptions): boolean {
@@ -87,7 +99,8 @@ export class HitResolver {
     const w = m.kind === 'weapon' ? a.heldWeapon : null;
     if (!w) return NO_OPTS;
     const spec = WEAPONS[w.weaponKind];
-    weaponOpts.mul = spec.damageMul;
+    const handy = a === this.hub.ctx.entities.player && this.hub.skills.has('br_weapon');
+    weaponOpts.mul = spec.damageMul * (handy ? 1.25 : 1);
     weaponOpts.sfx = spec.hitSfx;
     return weaponOpts;
   }
@@ -105,8 +118,12 @@ export class HitResolver {
     const wasDown = t.combatState === 'downed';
     const frontal = isFrontal(t.position, t.facing, a.position);
     const guarding = t.combatState === 'guarding';
+    if (o.damage === undefined && isParry(guarding, frontal, tf.parryLeft, m.kind)) {
+      this.parried(tf, a, m);
+      return false;
+    }
     const base = o.damage ?? splitDamage(m.damage, index, count) * (o.mul ?? 1);
-    const raw = o.damage ?? computeDamage(base, a.stats.power, t.stats.defense, guarding && frontal);
+    const raw = o.damage ?? computeDamage(base * this.scale(a, tf), a.stats.power, t.stats.defense, guarding && frontal);
     const damage = tf.isPlayer && this.hub.ctx.debug.god ? 0 : raw;
     const result = o.reaction ?? this.reaction(a, t, tf, m, index, count, damage, frontal, guarding);
     this.dealDamage(t, tf, damage, o.lethal === true);
@@ -116,6 +133,7 @@ export class HitResolver {
       attackerId: a.id, targetId: t.id, damage, position: at.clone(), kind: m.kind, blocked, knockdown: FLOORED.has(result),
     });
     this.heatFor(a, t, m, blocked, damage);
+    this.hub.log.hit(a, t, blocked, damage);
     if (!t.isAlive()) this.knockOut(tf, a, wasDown);
     else this.hub.motor.react(tf, result, a, m);
     this.hub.boss.afterHit(tf);
@@ -151,10 +169,21 @@ export class HitResolver {
     return applyBackHit(r.result, !frontal);
   }
 
+  /** What style, difficulty and a well-timed counter do to a blow. */
+  private scale(a: ICharacter, tf: Fighter): number {
+    const player = this.hub.ctx.entities.player;
+    if (tf.isPlayer) return STYLES[this.hub.styles.current].hurt * this.hub.difficulty.hurt;
+    if (a !== player) return 1;
+    if (!fighterOf(a).countering) return 1;
+    return this.hub.skills.has('parry2') ? PARRY.mulSkill : PARRY.mul;
+  }
+
   private dealDamage(t: ICharacter, tf: Fighter, damage: number, lethal: boolean): void {
-    const boss = tf.phase > 0;
-    t.hp = boss && !lethal ? clampBossHp(t.hp, damage, t.maxHp, tf.phase) : Math.max(0, t.hp - damage);
-    if (boss) this.hub.ctx.events.emit('boss:hp', { bossId: t.id, hp: t.hp, maxHp: t.maxHp });
+    const boss = tf.boss !== null && tf.phase > 0 ? tf.boss : null;
+    // Our own man never goes down for good.
+    if (tf.isAlly) t.hp = Math.max(1, t.hp - damage);
+    else t.hp = boss && !lethal ? clampBossHp(t.hp, damage, t.maxHp, tf.phase, boss.ratios, boss.finisher) : Math.max(0, t.hp - damage);
+    if (boss || tf.barred) this.hub.ctx.events.emit('boss:hp', { bossId: t.id, hp: t.hp, maxHp: t.maxHp });
   }
 
   /** Inside the i-frames: no hit. Early in them: a perfect dodge, once per dodge. */
@@ -165,15 +194,40 @@ export class HitResolver {
       tf.perfectDodged = true;
       this.hub.timeFx.slowmo(PERFECT_DODGE_SLOWMO.scale, PERFECT_DODGE_SLOWMO.dur);
       this.hub.gauge.add(HEAT.perfectDodge);
+      tf.counterLeft = PARRY.counter;
+      this.hub.log.dodged();
       this.hub.ctx.audio.playSfx('slowmo_in', { volume: 0.7 });
+      this.hub.ctx.events.emit('combat:perfectDodge', {});
     }
     return true;
+  }
+
+  /** Slapped aside: no damage, and the attacker is wide open for a moment. */
+  private parried(tf: Fighter, a: ICharacter, m: MoveDef): void {
+    const { ctx, motor, timeFx, vfx, gauge, skills, styles } = this.hub;
+    const t = tf.c;
+    at.set((a.position.x + t.position.x) / 2, t.position.y + HIT_HEIGHT, (a.position.z + t.position.z) / 2);
+    vfx.impact(at, 'parry');
+    ctx.audio.playSfx('metal_clang', { position: at, volume: 0.5, pitch: 1.5 });
+    ctx.audio.playSfx('block', { position: at, pitch: 1.2 });
+    ctx.audio.playSfx('slowmo_in', { volume: 0.5 });
+    ctx.cameraRig.punch(-5, 0.3);
+    timeFx.slowmo(PARRY.slowmo.scale, PARRY.slowmo.dur);
+    gauge.add(HEAT.parry);
+    motor.parry(tf, a);
+    this.hub.log.parried();
+    ctx.events.emit('combat:parry', { attackerId: a.id, position: at.clone() });
+    // A thrown weapon has nobody on the end of it.
+    if (!m.projectile) motor.openUp(fighterOf(a), t);
+    if (!m.projectile && styles.current === 'wingChun' && skills.has('wc_flow')) {
+      this.applyHit(t, a, MOVES.wcPalm, 0, 1, { reaction: a.role === 'boss' ? 'stagger' : 'knockback' });
+    }
   }
 
   private heatFor(a: ICharacter, t: ICharacter, m: MoveDef, blocked: boolean, damage: number): void {
     const player = this.hub.ctx.entities.player;
     if (a === player && !blocked) this.hub.gauge.add(m.heat);
-    if (t === player && !blocked && damage > 0) this.hub.gauge.add(HEAT.takeHit);
+    if (t === player && !blocked && damage > 0) this.hub.gauge.hurt(HEAT.takeHit);
   }
 
   /** Out cold: the KO, its sound and 'combat:ko' (and game over, for the player). */

@@ -8,22 +8,24 @@
  * between the player and the target, +z along the player's facing, +x to the
  * player's right, +y up.
  */
-import type { AnimClip, CombatState, EaseName, InputAction, SfxId, WeaponKind } from '../core/types';
+import type { AnimClip, CombatState, EaseName, FightingStyleId, InputAction, SfxId, WeaponKind } from '../core/types';
 import { STANDING } from './hitTest';
+import { WC_FLURRY_HITS } from './styleTiming';
 import { HEAT } from './tables';
 
 export type HeatActionId =
   | 'chair_crusher' | 'bottle_baptism' | 'cone_head' | 'curb_stomp' | 'wall_slam'
-  | 'shoulder_throw' | 'rage_rush' | 'stagger_rush' | 'crow_killer';
+  | 'shoulder_throw' | 'rage_rush' | 'stagger_rush' | 'crow_killer'
+  | 'blade_back' | 'blade_catch' | 'one_inch' | 'tiger_crane' | 'brothers';
 
 /** How the victim reacts to a scripted blow; 'keep' leaves the current clip playing. */
 export type HeatReaction = 'hitHeavy' | 'stagger' | 'knockdown' | 'downed' | 'keep';
-export type WeaponCue = 'break' | 'coneOn' | 'coneOff';
+export type WeaponCue = 'break' | 'coneOn' | 'coneOff' | 'disarm';
 export type V3 = readonly [number, number, number];
 
 export interface AnimCue {
   readonly at: number;
-  readonly do: 'player' | 'target';
+  readonly do: 'player' | 'target' | 'ally';
   readonly clip: AnimClip;
 }
 
@@ -81,6 +83,8 @@ export interface HeatActionDef {
   /** Sorted by `at`. */
   readonly cues: readonly HeatCue[];
   readonly shots: readonly HeatShot[];
+  /** 山雞 steps in behind the victim. */
+  readonly withAlly?: boolean;
   readonly qte?: HeatQte;
 }
 
@@ -105,6 +109,7 @@ const hit = (at: number, damage: number, reaction: HeatReaction, sfx: readonly S
   at, do: 'hit', damage, reaction, sfx, ...more,
 });
 const player = (at: number, clip: AnimClip): AnimCue => ({ at, do: 'player', clip });
+const ally = (at: number, clip: AnimClip): AnimCue => ({ at, do: 'ally', clip });
 const target = (at: number, clip: AnimClip): AnimCue => ({ at, do: 'target', clip });
 
 /** 怒火連環拳: six fists in 0.72 s riding the rush clip. */
@@ -194,6 +199,70 @@ export const HEAT_ACTIONS: Readonly<Record<HeatActionId, HeatActionDef>> = {
     ],
     shots: [shot(SIDE, 1), shot(OFF_SIDE, 1.2)],
   },
+  blade_back: {
+    id: 'blade_back', nameZh: '刀背教仔', nameEn: 'Back of the Blade', cost: HEAT.cost, duration: 1.9,
+    cues: [
+      player(0, 'weaponSwing2'),
+      hit(0.25, 20, 'hitHeavy', ['chair_hit', 'metal_clang']),
+      player(0.55, 'weaponOverhead'),
+      hit(0.99, 35, 'knockdown', ['punch_heavy', 'metal_clang'], { weapon: 'break', big: true }),
+    ],
+    shots: [shot(OFF_SIDE, 0.8), shot(TIGHT, 1.2)],
+  },
+  blade_catch: {
+    id: 'blade_catch', nameZh: '空手入白刃', nameEn: 'Empty Hand, Naked Blade', cost: HEAT.cost, duration: 2.0,
+    cues: [
+      target(0, 'weaponOverhead'),
+      player(0.12, 'parry'),
+      hit(0.42, 5, 'stagger', ['metal_clang'], { weapon: 'disarm', big: true }),
+      player(0.7, 'wcElbow'),
+      hit(0.87, 20, 'hitHeavy', ['punch_heavy']),
+      player(1.1, 'frontKick'),
+      hit(1.35, 35, 'knockdown', ['kick', 'impact_boom'], { big: true }),
+    ],
+    shots: [shot(HERO, 0.7), shot(SIDE, 1.4)],
+  },
+  one_inch: {
+    id: 'one_inch', nameZh: '寸勁開山', nameEn: 'One-Inch Punch', cost: 50, duration: 2.7,
+    cues: [
+      player(0, 'wcFlurry'),
+      ...WC_FLURRY_HITS.map((t, i) => hit(t * 1.05, 5, i === 0 ? 'stagger' : 'keep', ['punch_light'])),
+      player(1.3, 'wcIdle'),
+      player(1.75, 'wcPunchR'),
+      hit(1.86, 55, 'knockdown', ['punch_heavy', 'impact_boom'], { slide: 5, big: true }),
+    ],
+    shots: [shot(SIDE, 1.2), { ...TIGHT, dur: 0.65, ease: 'linear' }, shot(OFF_SIDE, 1.1)],
+  },
+  tiger_crane: {
+    id: 'tiger_crane', nameZh: '虎鶴雙形', nameEn: 'Tiger & Crane', cost: 50, duration: 2.8,
+    cues: [
+      player(0, 'hgClawR'),
+      hit(0.26, 18, 'hitHeavy', ['punch_heavy']),
+      player(0.5, 'hgClawL'),
+      hit(0.76, 18, 'stagger', ['punch_heavy']),
+      player(1.1, 'hgHammer'),
+      hit(1.56, 25, 'stagger', ['stomp', 'impact_boom'], { big: true }),
+      player(1.85, 'hgTiger'),
+      hit(2.36, 40, 'knockdown', ['punch_heavy', 'boss_roar'], { slide: 3, big: true }),
+    ],
+    shots: [shot(OFF_SIDE, 1), shot(HERO, 0.8), shot(SIDE, 1.2)],
+  },
+  brothers: {
+    id: 'brothers', nameZh: '洪興兄弟・夾擊', nameEn: 'Hung Hing Brothers', cost: 50, duration: 2.6, withAlly: true,
+    cues: [
+      ally(0, 'grabHold'),
+      target(0, 'grabbed'),
+      player(0.2, 'hook'),
+      hit(0.44, 20, 'keep', ['punch_heavy']),
+      player(0.7, 'uppercut'),
+      hit(1.0, 20, 'stagger', ['punch_heavy']),
+      ally(1.15, 'roundhouse'),
+      hit(1.5, 25, 'keep', ['kick']),
+      player(1.5, 'spinKick'),
+      hit(1.97, 45, 'knockdown', ['kick', 'impact_boom'], { slide: 2.5, big: true }),
+    ],
+    shots: [shot(SIDE, 1.1), shot({ from: [-3, 1.5, 0.9], to: [-2.6, 1.3, 0.9], look: [0, 1.1, 0.4], ease: 'outQuad' }, 1.6)],
+  },
   crow_killer: {
     id: 'crow_killer', nameZh: '極道・鴉殺', nameEn: 'Crow Slayer', cost: 0, duration: 2.4,
     cues: [
@@ -225,6 +294,7 @@ const WEAPON_ACTION: Readonly<Record<WeaponKind, HeatActionId>> = {
   wooden_stool: 'chair_crusher',
   beer_bottle: 'bottle_baptism',
   traffic_cone: 'cone_head',
+  melon_knife: 'blade_back',
 };
 
 export interface HeatQuery {
@@ -237,6 +307,15 @@ export interface HeatQuery {
   readonly grabbing: boolean;
   readonly weapon: WeaponKind | null;
   readonly wallBehind: boolean;
+  readonly style: FightingStyleId;
+  /** The style's own heat action has been learnt. */
+  readonly styleMove: boolean;
+  /** Heat 怒火連環拳 asks for (a skill lowers it). */
+  readonly rushAt: number;
+  /** The target has a blade in his hand and is standing. */
+  readonly armedTarget: boolean;
+  /** 山雞 is in this fight and close by. */
+  readonly mateNear: boolean;
 }
 
 /** The heat action this situation calls for, or null if none is on. */
@@ -246,7 +325,8 @@ export function selectHeatAction(q: HeatQuery): HeatActionDef | null {
   // The boss only opens up once he's reeling or held.
   if (q.isBoss && q.targetState !== 'staggered' && q.targetState !== 'grabbed') return null;
   const id = situational(q);
-  return id && HEAT_ACTIONS[id].cost <= q.heat ? HEAT_ACTIONS[id] : null;
+  // The rush drains whatever is left, so only its threshold matters.
+  return id && (id === 'rage_rush' || HEAT_ACTIONS[id].cost <= q.heat) ? HEAT_ACTIONS[id] : null;
 }
 
 function situational(q: HeatQuery): HeatActionId | null {
@@ -254,7 +334,11 @@ function situational(q: HeatQuery): HeatActionId | null {
   if (!STANDING.has(q.targetState)) return null;
   if (q.weapon) return WEAPON_ACTION[q.weapon];
   if (q.grabbing) return q.wallBehind ? 'wall_slam' : 'shoulder_throw';
+  if (q.armedTarget) return 'blade_catch';
+  if (q.mateNear && q.heat >= HEAT_ACTIONS.brothers.cost) return 'brothers';
+  if (q.styleMove && q.style === 'wingChun' && q.heat >= HEAT_ACTIONS.one_inch.cost) return 'one_inch';
+  if (q.styleMove && q.style === 'hungGar' && q.heat >= HEAT_ACTIONS.tiger_crane.cost) return 'tiger_crane';
   if (q.wallBehind) return 'wall_slam';
-  if (q.heat >= HEAT.max) return 'rage_rush';
+  if (q.heat >= q.rushAt) return 'rage_rush';
   return q.targetState === 'staggered' ? 'stagger_rush' : null;
 }

@@ -19,7 +19,9 @@ const EVERY_CLIP: Record<AnimClip, true> = {
   guard: true, guardHit: true, dodgeF: true, dodgeB: true, dodgeL: true, dodgeR: true,
   hitLight: true, hitHeavy: true, hitBack: true, stagger: true, knockdown: true, downed: true, getUp: true,
   ko: true, grabbed: true, thrown: true,
-  pickup: true, victory: true,
+  pickup: true, stab: true, parry: true, kipUp: true,
+  wcIdle: true, wcPunchL: true, wcPunchR: true, wcElbow: true, wcPalm: true, wcKick: true, wcFlurry: true,
+  hgIdle: true, hgClawR: true, hgClawL: true, hgTwin: true, hgHammer: true, hgSweep: true, hgTiger: true, victory: true,
 };
 const NAMES = Object.keys(EVERY_CLIP) as AnimClip[];
 
@@ -31,7 +33,13 @@ const STRIKER: Record<string, readonly BoneName[]> = {
   throwToss: ['handL', 'handR'],
   frontKick: ['footR'], roundhouse: ['footR'], spinKick: ['footR'], stomp: ['footR'],
   dropKick: ['footL', 'footR'],
+  stab: ['handR'], wcPunchL: ['handL'], wcPunchR: ['handR'], wcElbow: ['forearmR'], wcPalm: ['handL', 'handR'],
+  wcKick: ['footR'], wcFlurry: ['handL'],
+  hgClawR: ['handR'], hgClawL: ['handL'], hgTwin: ['handL', 'handR'], hgHammer: ['handR'], hgTiger: ['handL', 'handR'],
+  hgSweep: ['footR'],
 };
+/** Strikes that travel along the floor on purpose. */
+const LOW = new Set<AnimClip>(['hgSweep']);
 
 /** Character-space position of a bone for the animator's current pose. */
 function boneAt(a: Animator, bone: BoneName): Vector3 {
@@ -89,15 +97,15 @@ describe('clip library', () => {
       a.update(d.impactAt! * d.duration);
       for (const bone of STRIKER[n]) {
         const p = boneAt(a, bone);
-        expect(p.z, `${n} ${bone} reach`).toBeGreaterThan(0.3);
-        expect(p.y, `${n} ${bone} height`).toBeGreaterThan(0.1);
+        expect(p.z, `${n} ${bone} reach`).toBeGreaterThan(bone === 'forearmR' ? 0.1 : 0.3);
+        expect(p.y, `${n} ${bone} height`).toBeGreaterThan(LOW.has(n) ? 0.03 : 0.1);
         expect(p.y, `${n} ${bone} height`).toBeLessThan(1.9);
       }
     }
   });
 
   it('stands on the ground: the weight-bearing ankle sits at ankle height, the other barely lifts', () => {
-    for (const n of ['idle', 'combatIdle', 'talk', 'listen', 'guard', 'jab', 'smoke'] as const) {
+    for (const n of ['idle', 'combatIdle', 'talk', 'listen', 'guard', 'jab', 'smoke', 'wcIdle', 'hgIdle'] as const) {
       const a = new Animator(CLIP_LIBRARY[n], 1);
       const [lo, hi] = [boneAt(a, 'footL').y, boneAt(a, 'footR').y].sort((x, y) => x - y);
       expect(lo, n).toBeCloseTo(0.071, 2);

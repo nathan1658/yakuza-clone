@@ -47,6 +47,8 @@ const LOOT_RANGE = 5;
 const LOOT_REACH = 0.9;
 const LOOT_GIVE_UP = 3;
 const PICKUP_TIME = 0.5;
+/** With 山雞 in the fight, this share of strings goes his way. */
+const ALLY_SHARE = 0.4;
 
 const vel = new Vector3();
 const ZERO = new Vector3();
@@ -69,6 +71,8 @@ export class EnemyBrain implements ICharacterBrain {
   private lootTimer = between([0, LOOT_CHECK]);
   private lootChase = 0;
   private halted = false;
+  /** This string is meant for 山雞 rather than the player. */
+  private onAlly = false;
   /** A leader has stopped holding back (see Archetype.holdBack). */
   private joined = false;
 
@@ -76,7 +80,6 @@ export class EnemyBrain implements ICharacterBrain {
     private readonly hub: CombatHub,
     private readonly c: ICharacter,
     private readonly arch: Archetype,
-    private readonly patterns: readonly Pattern[],
   ) {
     this.f = fighterOf(c);
     this.cooldown = this.rollCooldown() * 0.5;
@@ -89,7 +92,8 @@ export class EnemyBrain implements ICharacterBrain {
       this.halt();
       return;
     }
-    const p = this.hub.ctx.entities.player;
+    const player = this.hub.ctx.entities.player;
+    const p = this.prey(player);
     this.halted = false;
     this.cooldown -= dt;
     if (this.f.hitSerial !== this.seenHits) {
@@ -97,13 +101,22 @@ export class EnemyBrain implements ICharacterBrain {
       this.cooldown = Math.max(this.cooldown, HIT_HESITATE);
     }
     this.c.faceTowards(p.position, TURN_RATE * dt);
-    if (this.reactToPlayer(p)) return;
-    if (this.taunting(p, dt)) return;
+    if (this.reactToPlayer(player)) return;
+    if (this.taunting(player, dt)) return;
     if (this.scavenging(dt)) return;
     const dist = Math.hypot(p.position.x - this.c.position.x, p.position.z - this.c.position.z);
     if (this.holdingBack()) this.circle(p, dist, dt, HOLD_RING);
     else if (this.attackTurn(p)) this.press(p, dist, dt);
     else this.circle(p, dist, dt, this.ringDist);
+  }
+
+  /** Whom he is after: now and then the player's mate instead of the player. */
+  private prey(player: ICharacter): ICharacter {
+    const ally = this.hub.director.ally;
+    if (!ally || !this.onAlly) return player;
+    if (isHittable(ally.combatState, false)) return ally;
+    this.onAlly = false;
+    return player;
   }
 
   dispose(): void {
@@ -197,7 +210,7 @@ export class EnemyBrain implements ICharacterBrain {
 
   /** Thugs take turns: two may crowd the player, but only one throws a string. */
   private otherSwinging(): boolean {
-    for (const e of this.hub.director.participants) {
+    for (const e of this.hub.director.activeEnemies) {
       if (e !== this.c && e.combatState === 'attacking') return true;
     }
     return false;
@@ -213,12 +226,16 @@ export class EnemyBrain implements ICharacterBrain {
 
   /** Seconds until the next string: the fight's aggression shortens it, a big crowd lengthens it. */
   private rollCooldown(): number {
+    this.onAlly = this.hub.director.ally !== null && Math.random() < ALLY_SHARE;
     const crowd = Math.max(1, this.hub.director.activeEnemies.length / CROWD.norm);
     return (between(this.arch.cooldown) * crowd) / this.hub.director.aggression;
   }
 
   private pickPattern(): Pattern {
-    const set = this.c.heldWeapon ? PATTERNS.weapon : this.patterns;
+    const w = this.c.heldWeapon;
+    // A knife man without his knife is just another thug; anyone with a chair swings it.
+    const id = w ? (w.weaponKind === this.arch.weapon ? this.arch.patterns : 'weapon') : this.arch.weapon ? 'goon' : this.arch.patterns;
+    const set: readonly Pattern[] = PATTERNS[id];
     return set[Math.floor(Math.random() * set.length)];
   }
 

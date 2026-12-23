@@ -11,9 +11,12 @@ import type { CombatHub } from './hub';
 import { KO_DOWN } from './clips';
 import { canAct, setState, slide, type AttackInput, type Fighter } from './Fighter';
 import { isHittable } from './hitTest';
-import { MOVES, continuesChain, selectPlayerMove, type MoveDef, type MoveId } from './moves';
+import { MOVES, chainAfter, selectPlayerMove, type MoveDef, type MoveId, type PlayerMoveContext } from './moves';
 import { dodgeClipFor, type ReactionResult } from './rules';
-import { BLOCK_STUN, BREAKOUT, CHAIN_GRACE, DODGE, DOWNED_TIME, GETUP_TIME, SPRINT_SPEED_MIN, STAGGER_TIME } from './tables';
+import { STYLES } from './styles';
+import {
+  BLOCK_STUN, BREAKOUT, CHAIN_GRACE, DODGE, DOWNED_TIME, GETUP_TIME, KIPUP, PARRY, SPRINT_SPEED_MIN, STAGGER_TIME,
+} from './tables';
 
 /** A telegraphed move plays its extra windup over this share of the time before the first hit. */
 const WINDUP_SHARE = 0.6;
@@ -94,6 +97,9 @@ export class Motor {
   update(f: Fighter, dt: number): void {
     f.t += dt;
     f.sinceHurt += dt;
+    if (f.parryLeft > 0) f.parryLeft -= dt;
+    if (f.parryRest > 0) f.parryRest -= dt;
+    if (f.counterLeft > 0) f.counterLeft -= dt;
     f.c.stateTime = f.t;
     if (f.poiseTimer > 0) {
       f.poiseTimer -= dt;
@@ -118,7 +124,8 @@ export class Motor {
     if (!canAct(f.c) && f.c.combatState !== 'guarding') return false;
     const focus = this.hub.lock.attackFocus(f.c);
     const dv = f.c.desiredVelocity;
-    const id = selectPlayerMove(input, {
+    const { styles, skills } = this.hub;
+    const s: PlayerMoveContext = {
       grabbing: false,
       grabPunches: 0,
       weapon: f.c.heldWeapon !== null,
@@ -126,10 +133,17 @@ export class Motor {
       targetDowned: focus !== null && focus.combatState === 'downed',
       sprinting: Math.hypot(dv.x, dv.z) >= SPRINT_SPEED_MIN,
       chain: f.chain,
-    });
-    f.chain = continuesChain(id) ? f.chain + 1 : 0;
+      style: styles.current,
+      longString: styles.longString,
+    };
+    const id = selectPlayerMove(input, s);
+    f.chain = input === 'light' ? chainAfter(id, s) : 0;
     if (f.c.heldWeapon) f.weaponSwings++;
     this.startAttack(f, MOVES[id], focus);
+    // The blow after a parry or a perfect dodge is the one that counts.
+    f.countering = f.counterLeft > 0;
+    f.counterLeft = 0;
+    if (styles.current === 'hungGar' && !f.c.heldWeapon && skills.has('hg_iron')) f.c.hyperArmor = true;
     return true;
   }
 
@@ -147,6 +161,8 @@ export class Motor {
     f.norm = 0;
     f.hitIndex = 0;
     f.queued = null;
+    f.dodgeQueued = false;
+    f.countering = false;
     f.hitTimes = hitTimesOf(m, def);
     f.clipDur = def.duration;
     f.windupTo = m.telegraph > 0 ? WINDUP_SHARE * f.hitTimes[0] : 0;
@@ -182,6 +198,10 @@ export class Motor {
       const index = f.hitIndex++;
       this.hub.hits.strike(f, m, index, f.hitTimes.length);
       if (f.c.combatState !== 'attacking' || f.move !== m) return 0;
+    }
+    if (f.dodgeQueued && f.hitIndex >= f.hitTimes.length) {
+      this.dodge(f);
+      return 0;
     }
     if (f.norm >= 1) this.finishAttack(f);
     return lunge;
@@ -246,6 +266,11 @@ export class Motor {
 
   guardStart(f: Fighter): boolean {
     f.guardHeld = true;
+    if (f.isPlayer && f.parryRest <= 0) {
+      const { styles, skills } = this.hub;
+      f.parryLeft = PARRY.window * STYLES[styles.current].parry * (skills.has('parry1') ? 1.4 : 1);
+      f.parryRest = PARRY.rest;
+    }
     if (canAct(f.c)) this.enterGuard(f, Infinity);
     return true;
   }
@@ -253,6 +278,29 @@ export class Motor {
   guardEnd(f: Fighter): boolean {
     f.guardHeld = false;
     return true;
+  }
+
+  /** A strike slapped aside: straight back to ready, free to hit first. */
+  parry(f: Fighter, from: ICharacter): void {
+    f.parryRest = 0;
+    f.counterLeft = PARRY.counter;
+    f.blockStun = 0;
+    f.c.faceTowards(from.position);
+    f.c.rig.play('parry', { restart: true });
+    // Held by block stun's timer so the guard pose doesn't cut the clip short.
+    f.blockStun = PARRY.rest * 0.8;
+  }
+
+  /** The parried attacker reels, whoever he is and whatever armour he was on. */
+  openUp(f: Fighter, by: ICharacter): void {
+    this.interrupt(f);
+    f.hitSerial++;
+    f.sinceHurt = 0;
+    f.combo = 0;
+    setState(f, 'staggered', PARRY.stagger);
+    f.c.faceTowards(by.position);
+    f.c.rig.play('stagger', { restart: true, duration: PARRY.stagger });
+    slide(f, f.c.position.x - by.position.x, f.c.position.z - by.position.z, 0.35, 0.3);
   }
 
   /** Enemies raise the guard for a fixed time. */
@@ -286,6 +334,12 @@ export class Motor {
   dodge(f: Fighter): boolean {
     const s = f.c.combatState;
     const recovering = s === 'attacking' && f.hitIndex >= f.hitTimes.length;
+    if (s === 'attacking' && !recovering) {
+      // Too late to stop the swing: go the moment it has landed.
+      f.dodgeQueued = true;
+      return true;
+    }
+    if (f.isPlayer && s === 'downed' && f.t >= KIPUP.after && this.hub.skills.has('rise')) return this.kipUp(f);
     if (!canAct(f.c) && s !== 'guarding' && !recovering) return false;
     const dv = f.c.desiredVelocity;
     const moving = dv.x * dv.x + dv.z * dv.z > 0.01;
@@ -300,6 +354,15 @@ export class Motor {
     return true;
   }
 
+  /** 鯉魚打挺: off the floor in one move, ready to hit. */
+  private kipUp(f: Fighter): boolean {
+    setState(f, 'gettingUp', KIPUP.dur);
+    f.c.invulnerable = true;
+    f.c.rig.play('kipUp', { restart: true, duration: KIPUP.dur });
+    this.hub.ctx.audio.playSfx('whoosh_heavy', { position: f.c.position, volume: 0.7 });
+    return true;
+  }
+
   // -------------------------------------------------------------------------
   // Reactions
 
@@ -309,7 +372,7 @@ export class Motor {
       this.blocked(f, from);
       return;
     }
-    if (this.breaksOut(f, result, from)) return;
+    if (this.breaksOut(f, result, from, m.flinch)) return;
     this.interrupt(f);
     f.hitSerial++;
     f.sinceHurt = 0;
@@ -325,9 +388,9 @@ export class Motor {
   }
 
   /** The Nth flinch in a row: a thug takes it on hyper armour and shoves the attacker off instead. */
-  private breaksOut(f: Fighter, result: ReactionResult, from: ICharacter): boolean {
+  private breaksOut(f: Fighter, result: ReactionResult, from: ICharacter, weight: number): boolean {
     const flinch = FLINCHES.has(result);
-    f.combo = !flinch ? 0 : f.sinceHurt <= BREAKOUT.gap ? f.combo + 1 : 1;
+    f.combo = !flinch ? 0 : f.sinceHurt <= BREAKOUT.gap ? f.combo + weight : weight;
     if (!flinch || f.isPlayer || f.c.role === 'boss' || f.combo < BREAKOUT.flinches) return false;
     f.combo = 0;
     f.hitSerial++;
@@ -385,6 +448,7 @@ export class Motor {
     f.move = null;
     f.pattern = null;
     f.queued = null;
+    f.dodgeQueued = false;
     f.windupTo = 0;
     f.blockStun = 0;
     f.c.hyperArmor = false;
@@ -395,6 +459,9 @@ export class Motor {
   reset(f: Fighter): void {
     this.interrupt(f);
     f.guardHeld = false;
+    f.parryLeft = 0;
+    f.parryRest = 0;
+    f.counterLeft = 0;
     f.poiseAccum = 0;
     f.chainTimer = 0;
     f.weaponSwings = 0;
