@@ -11,8 +11,8 @@ import {
 } from './MeshBuilder';
 
 /** Skull radii and centre offset from the head joint (reference metres). */
-const HEAD_R: P = [0.077, 0.114, 0.097];
-const HEAD_C: P = [0, 0.105, 0.005];
+const HEAD_R: P = [0.0785, 0.117, 0.099];
+const HEAD_C: P = [0, 0.108, 0.006];
 
 interface Blob {
   c: P;
@@ -31,7 +31,7 @@ function blobs(female: boolean): Blob[] {
   return [
     ...pair(0.03, 0.03, [0.028, 0.011, 0.03], 0.0055 * k),
     { c: [0, 0.028, frontZ(0, 0.028)], s: [0.02, 0.01, 0.03], a: 0.003 * k },
-    ...pair(0.033, 0.009, [0.017, 0.012, 0.022], -0.0105),
+    ...pair(0.033, 0.009, [0.0185, 0.0125, 0.022], -0.0105),
     ...pair(0.05, female ? -0.008 : -0.014, [0.02, 0.014, 0.03], female ? 0.0065 : 0.0055),
     ...pair(0.042, -0.048, [0.022, 0.022, 0.03], 0.002),
     { c: [0, -0.05, frontZ(0, -0.05)], s: [0.028, 0.022, 0.03], a: female ? 0.005 : 0.0065 },
@@ -46,7 +46,7 @@ const MALE = blobs(false);
 const FEMALE = blobs(true);
 const EYE_X = 0.033;
 const EYE_Y = 0.009;
-const EYE_R = 0.0118;
+const EYE_R = 0.0139;
 const EYE_WHITE = 0xefeae2;
 const IRIS = 0x2b1c12;
 const PUPIL = 0x050505;
@@ -97,8 +97,8 @@ export class Head {
   build(): void {
     const b = this.b;
     const head = rigid('head');
-    const ROWS = 36;
-    const COLS = 48;
+    const ROWS = b.segs(36);
+    const COLS = b.segs(48);
     const pts: V[][] = [];
     const hints: V[][] = [];
     for (let i = 0; i <= ROWS; i++) {
@@ -147,14 +147,17 @@ export class Head {
     const white = paint(EYE_WHITE, KIND.eye, 0.08);
     const iris = paint(IRIS, KIND.eye, 0.06);
     const pupil = paint(PUPIL, KIND.eye, 0.05);
-    const lid = paint(this.look.skinTone, KIND.skin, 0.5);
+    const glint = paint(0xffffff, KIND.plain, 0.3, 0, { glow: 1.1 });
+    const lid = paint(tint(this.look.skinTone, 0.95, 0.88, 0.86), KIND.skin, 0.5);
     const up: P = [Math.PI / 2, 0, 0];
     for (const x of [EYE_X, -EYE_X]) {
       const f = this.face(x, EYE_Y);
-      const e = sub(f.p, scale(f.n, 0.0072));
+      const e = sub(f.p, scale(f.n, 0.009));
       b.ellipsoid(e, [EYE_R, EYE_R, EYE_R], head, white, { segs: 12 });
-      b.ellipsoid(e, [EYE_R + 0.0003, EYE_R + 0.0003, EYE_R + 0.0003], head, iris, { segs: 12, polar: [0, 0.5], rot: up });
-      b.ellipsoid(e, [EYE_R + 0.0006, EYE_R + 0.0006, EYE_R + 0.0006], head, pupil, { segs: 8, polar: [0, 0.22], rot: up });
+      b.ellipsoid(e, [EYE_R + 0.0003, EYE_R + 0.0003, EYE_R + 0.0003], head, iris, { segs: 14, polar: [0, 0.54], rot: up });
+      b.ellipsoid(e, [EYE_R + 0.0006, EYE_R + 0.0006, EYE_R + 0.0006], head, pupil, { segs: 10, polar: [0, 0.25], rot: up });
+      // A catchlight high on the iris: eyes read as alive even in shadow.
+      b.ellipsoid(add(e, scale(norm([0.16, 0.34, 1]), EYE_R + 0.0004)), [0.0015, 0.0015, 0.0006], head, glint, { segs: 6 });
       // Upper lid down to just above the pupil, with a dark lash line at its edge; lower lid under the iris.
       const r = EYE_R + 0.0011;
       const lash = this.look.female ? 0.18 : 0.3;
@@ -184,16 +187,16 @@ export class Head {
   private nose(): void {
     const b = this.b;
     const head = rigid('head');
-    const skin = paint(tint(this.look.skinTone, 1.02, 0.95, 0.93), KIND.skin, 0.45);
+    const skin = paint(tint(this.look.skinTone, 1.02, 0.965, 0.95), KIND.skin, 0.5);
     const k = this.look.female ? 0.85 : 1;
     const ridge: [number, number, number, number][] = [
-      [0.014, -0.001, 0.0055, 0.0035], [0.001, 0.005, 0.0056 * k, 0.0048], [-0.012, 0.0095, 0.0064 * k, 0.0062],
-      [-0.019, 0.0112, 0.0079 * k, 0.0072], [-0.025, 0.0085, 0.0072 * k, 0.0056], [-0.028, 0.004, 0.0052 * k, 0.0035],
+      [0.017, -0.004, 0.0085, 0.0045], [0.003, 0.0012, 0.0082 * k, 0.0066], [-0.01, 0.005, 0.0086 * k, 0.0088],
+      [-0.0185, 0.0078, 0.0095 * k, 0.0094], [-0.0255, 0.0062, 0.0084 * k, 0.0072], [-0.0292, 0.002, 0.006 * k, 0.0045],
     ];
     const rings: Ring[] = ridge.map(([y, out, rx, rz]) => ({ c: this.face(0, y, out).p, rx, rz }));
     b.sweep(rings, { sides: 12, sub: 3, capEnd: true }, head, skin);
     for (const x of [1, -1]) {
-      b.ellipsoid(this.face(x * 0.0094 * k, -0.0222, 0.001).p, [0.0048 * k, 0.0046, 0.0056], head, skin, { segs: 10 });
+      b.ellipsoid(this.face(x * 0.0108 * k, -0.0226, 0.0006).p, [0.0052 * k, 0.005, 0.0062], head, skin, { segs: 10 });
       const hole = paint(0x2a1210, KIND.skin, 0.6);
       b.ellipsoid(this.face(x * 0.0052 * k, -0.0268, 0.0042).p, [0.0026 * k, 0.0014, 0.0034], head, hole, { segs: 8 });
     }

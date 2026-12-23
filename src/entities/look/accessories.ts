@@ -46,15 +46,15 @@ const glasses: AccessoryBuilder = (b, _look, head) => {
   templeArms(head, b, WIRE);
 };
 
-/** A heavy chain lying on the chest, dipping at the front. */
+/** A heavy chain lying on the chest, dipping at the front; it shows wherever the shirt is open. */
 const goldChain: AccessoryBuilder = (b, look) => {
   const base = torsoRings(look, b.p.w);
   const rings: Ring[] = [];
   for (let i = 0; i <= 40; i++) {
     const a = (TAU * i) / 40;
     const y = 1.462 - 0.07 * Math.max(0, Math.cos(a)) ** 3;
-    const s = surfaceAt(base, TORSO_BUMPS, y, a, 0.02);
-    rings.push({ c: s.p, rx: 0.0038, rz: 0.0038 });
+    const s = surfaceAt(base, TORSO_BUMPS, y, a, 0.006);
+    rings.push({ c: s.p, rx: 0.0042, rz: 0.0042 });
   }
   rings[40] = { ...rings[0] };
   b.sweep(rings, { sides: 6 }, torsoSkin(b), GOLD);

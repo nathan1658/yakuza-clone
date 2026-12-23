@@ -8,7 +8,7 @@ import { turnTowards } from '../../core/math';
 import type { AnimClip, AnimClipDef, GameContext, GameTime, ICharacter } from '../../core/types';
 import { LOCO_SPEED, WALK } from '../anim/clips/locomotion';
 import { CLIP_LIBRARY } from '../anim/library';
-import { randomLook } from '../look/presets';
+import { resolveLook } from '../look/build';
 import { CharacterRig } from '../rig/CharacterRig';
 import { steerAround } from '../motion';
 import { createUmbrella, UMBRELLA_WALK } from './umbrella';
@@ -90,7 +90,7 @@ export class Pedestrians {
   }
 
   private create(i: number): Ped {
-    const rig = new CharacterRig(randomLook(), 'walk');
+    const rig = new CharacterRig(resolveLook('pedestrian'), 'walk');
     rig.setCastShadow(false);
     rig.root.name = `pedestrian_${i}`;
     const umbrella = createUmbrella(Math.random());

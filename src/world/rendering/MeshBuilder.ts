@@ -151,6 +151,91 @@ export class MeshBuilder {
     return this;
   }
 
+  /**
+   * A stack of rectangular rings joined into one hull (car bodies, bowls,
+   * lamp shades), closed on top. Each ring is [y, half width, front, back]
+   * in the local frame of (cx, cz) turned by rotY: front and back are signed
+   * local z.
+   */
+  loft(cx: number, cz: number, rotY: number, rings: ReadonlyArray<readonly [y: number, hw: number, front: number, back: number]>, top = true): this {
+    const s = Math.sin(rotY);
+    const c = Math.cos(rotY);
+    const at = (r: readonly [number, number, number, number], k: number): [number, number, number] => {
+      const lx = k === 0 || k === 3 ? -r[1] : r[1];
+      const lz = k < 2 ? r[2] : r[3];
+      return [cx + lx * c + lz * s, r[0], cz - lx * s + lz * c];
+    };
+    for (let i = 0; i + 1 < rings.length; i++) {
+      for (let k = 0; k < 4; k++) {
+        const n = (k + 1) % 4;
+        this.quad(...at(rings[i], k), ...at(rings[i], n), ...at(rings[i + 1], n), ...at(rings[i + 1], k));
+      }
+    }
+    if (top) {
+      const r = rings[rings.length - 1];
+      this.quad(...at(r, 0), ...at(r, 1), ...at(r, 2), ...at(r, 3));
+    }
+    return this;
+  }
+
+  /** A wheel: a drum lying on its side, its axle along local X turned by rotY. */
+  wheel(cx: number, cy: number, cz: number, r: number, half: number, rotY: number, segments = 12): this {
+    const ax = Math.cos(rotY);
+    const az = -Math.sin(rotY);
+    const base = this.vertexCount;
+    for (let i = 0; i <= segments; i++) {
+      const a = (i / segments) * Math.PI * 2;
+      const u = Math.sin(a);
+      const v = Math.cos(a);
+      // The tread direction in the wheel's plane: horizontal part runs along local Z.
+      const nx = u * Math.sin(rotY);
+      const nz = u * Math.cos(rotY);
+      for (const side of [-1, 1]) this.vertex(cx + ax * half * side + nx * r, cy + v * r, cz + az * half * side + nz * r, nx, v, nz, 0, 0);
+    }
+    for (let i = 0; i < segments; i++) {
+      const k = base + i * 2;
+      this.idx.push(k, k + 2, k + 3, k, k + 3, k + 1);
+    }
+    for (const side of [-1, 1]) {
+      const hub = this.vertex(cx + ax * half * side, cy, cz + az * half * side, ax * side, 0, az * side, 0, 0);
+      for (let i = 0; i < segments; i++) {
+        const [a0, a1] = [(i / segments) * Math.PI * 2, ((i + 1) / segments) * Math.PI * 2];
+        const rim = (a: number): number => this.vertex(
+          cx + ax * half * side + Math.sin(a) * Math.sin(rotY) * r, cy + Math.cos(a) * r, cz + az * half * side + Math.sin(a) * Math.cos(rotY) * r,
+          ax * side, 0, az * side, 0, 0,
+        );
+        const p = rim(a0);
+        const q = rim(a1);
+        if (side > 0) this.idx.push(hub, p, q);
+        else this.idx.push(hub, q, p);
+      }
+    }
+    return this;
+  }
+
+  /** A low-poly ball (fruit, lamp globes, buoys), optionally squashed. */
+  ball(cx: number, cy: number, cz: number, r: number, squash = 1, segments = 6, rows = 4): this {
+    const base = this.vertexCount;
+    for (let j = 0; j <= rows; j++) {
+      const th = (j / rows) * Math.PI;
+      for (let i = 0; i <= segments; i++) {
+        const ph = (i / segments) * Math.PI * 2;
+        const nx = Math.sin(th) * Math.sin(ph);
+        const ny = Math.cos(th);
+        const nz = Math.sin(th) * Math.cos(ph);
+        this.vertex(cx + nx * r, cy + ny * r * squash, cz + nz * r, nx, ny, nz, 0, 0);
+      }
+    }
+    const w = segments + 1;
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < segments; i++) {
+        const a = base + j * w + i;
+        this.idx.push(a, a + w, a + w + 1, a, a + w + 1, a + 1);
+      }
+    }
+    return this;
+  }
+
   build(): BufferGeometry {
     const g = new BufferGeometry();
     g.setAttribute('position', new Float32BufferAttribute(this.pos, 3));

@@ -15,6 +15,7 @@ import type {
   ZoneId,
 } from '../core/types';
 import { buildBuildings } from './build/buildings';
+import { buildDressing } from './build/dressing';
 import { buildFurniture } from './build/furniture';
 import { buildGround } from './build/ground';
 import { buildHarbour } from './build/harbour';
@@ -53,6 +54,7 @@ import { Reflection } from './rendering/Reflection';
 import { createEnvironment } from './rendering/environment';
 import { createSignAtlas, loadSignFonts } from './rendering/signAtlas';
 import { createUniforms } from './rendering/uniforms';
+import { TrafficLine } from './TrafficLine';
 import { TramLine } from './TramLine';
 
 const FOG_COLOR = 0x1b1830;
@@ -95,6 +97,7 @@ export class World implements IWorld, GameSystem {
   private lights: LightRig | null = null;
   private env: Texture | null = null;
   private trams: TramLine | null = null;
+  private traffic: TrafficLine | null = null;
   private screen: VideoScreen | null = null;
   private pager: Pager | null = null;
 
@@ -124,6 +127,7 @@ export class World implements IWorld, GameSystem {
     await this.stage(0.2, '起樓');
     buildBuildings(batch);
     buildOverhead(batch);
+    buildDressing(batch);
     const sources = buildHarbour(batch);
     this.root.add(createSkyline(this.uniforms));
     this.addColliders();
@@ -149,10 +153,12 @@ export class World implements IWorld, GameSystem {
     await this.stage(0.85, '落雨');
     this.root.add(createSky(this.uniforms), createRain(this.uniforms), createSplashes(this.uniforms));
     scene.fog = this.fog;
-    const materials = createMaterials(this.uniforms);
+    const materials = createMaterials(this.uniforms, this.env);
     batch.flush(this.root, materials);
     this.trams = new TramLine(this.ctx);
     this.trams.build(this.root, { body: materials.flat, glow: materials.glow, signs: signs.mesh.material }, atlas);
+    this.traffic = new TrafficLine(this.ctx);
+    this.traffic.build(this.root, materials);
     this.pager = createPager();
     this.root.add(this.pager.root);
     this.ctx.engine.setRenderPipeline(new PostProcessing(this.ctx.engine, new Reflection(this.uniforms)));
@@ -176,7 +182,10 @@ export class World implements IWorld, GameSystem {
     if (change) this.ctx.events.emit('zone:changed', change);
     this.triggers.update(p.x, p.y, p.y + player.height, p.z);
 
-    this.trams?.update(time);
+    if (this.trams) {
+      this.trams.update(time);
+      this.traffic?.update(time, this.trams.people, this.trams.ring);
+    }
     this.screen?.update(time.realElapsed, w.rain);
     this.showPager(time.realElapsed);
 

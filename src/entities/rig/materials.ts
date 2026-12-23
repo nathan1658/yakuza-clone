@@ -23,6 +23,8 @@ const ENV_INTENSITY = 0.6;
 export const characterLighting = {
   wet: { value: 0 },
   rim: { value: 1.2 },
+  /** Light from the viewer's side, so faces read against the night whichever way the street lamps fall. */
+  fill: { value: 0.2 },
   envMap: null as Texture | null,
 };
 
@@ -42,6 +44,7 @@ varying vec3 vRestN;
 const FRAGMENT_PARS = /* glsl */ `
 uniform float uWet;
 uniform float uRim;
+uniform float uFill;
 varying vec4 vMat;
 varying vec3 vAccent;
 varying float vAo;
@@ -182,6 +185,7 @@ vec3 chBump(vec3 surfPos, vec3 surfNorm, float h, float faceDirection) {
 function patchBody(shader: WebGLProgramParametersWithUniforms): void {
   shader.uniforms.uWet = characterLighting.wet;
   shader.uniforms.uRim = characterLighting.rim;
+  shader.uniforms.uFill = characterLighting.fill;
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', `#include <common>\n${VERTEX_PARS}`)
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = mat; vAccent = accent; vAo = ao; vRest = position; vRestN = normal;');
@@ -201,7 +205,11 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;
 {
   // Neon rim: at the silhouette the reflection looks past the body into the lit street behind it.
   vec3 toEye = normalize(vViewPosition);
-  float rim = pow(1.0 - saturate(dot(normal, toEye)), 3.0);
+  float facing = saturate(dot(normal, toEye));
+  float rim = pow(1.0 - facing, 3.0);
+  // The reflector a film crew would hold up: soft, a little warm, strongest on skin.
+  float skinFill = vMat.z > 0.5 && (vMat.z < K_SKIN + 0.5 || abs(vMat.z - K_TATTOO) < 0.5) ? 1.0 : 0.45;
+  totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.93, 0.88) * (uFill * skinFill * (0.3 + 0.7 * facing) * (0.4 + 0.6 * vAo));
   #ifdef USE_ENVMAP
     vec3 around = getIBLRadiance(toEye, normal, 0.55);
   #else
@@ -218,6 +226,10 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;
   reflectedLight.indirectSpecular *= ao * ao;
   reflectedLight.directDiffuse *= mix(1.0, ao, 0.3);
   reflectedLight.directSpecular *= mix(1.0, ao, 0.5);
+  // Shoulder past a bright level: someone brushing by a stall lamp stays a person instead of a white flare.
+  float lit = max(max(reflectedLight.directDiffuse.r, reflectedLight.directDiffuse.g), reflectedLight.directDiffuse.b);
+  float over = max(lit - 0.55, 0.0);
+  reflectedLight.directDiffuse *= (min(lit, 0.55) + over / (1.0 + over * 1.8)) / max(lit, 1e-4);
 }`);
 }
 

@@ -193,7 +193,7 @@ vec3 groundReflection(float puddle) {
   vec3 sharp = reflKnee(reflSample(vWorldPos, ripple, 0.0), 0.25);
   vec3 smear = vec3(0.0);
   for (int i = -2; i <= 2; i++) smear += reflKnee(reflSample(vWorldPos, vec2(0.0, float(i) * 0.02), 2.2), 0.9);
-  return mix(smear * 0.1 * uWet * vGround.y, sharp, puddle) * reflFresnel(vWorldPos);
+  return mix(smear * 0.2 * uWet * vGround.y, sharp, puddle) * reflFresnel(vWorldPos);
 }
 `;
 

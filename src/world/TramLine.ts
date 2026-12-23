@@ -40,10 +40,11 @@ export interface TramMaterials {
 export class TramLine {
   private readonly sim = new TramSim((t) => this.ding(t));
   private readonly cars: Car[] = [];
-  private readonly people: Person[] = [];
+  /** Everyone gathered this frame, and the fight ring if there is one: the rest of the traffic minds them too. */
+  readonly people: Person[] = [];
   private readonly target = { x: 0, y: TRAM.height / 2, z: 0 };
   private readonly circle: Ring = { x: 0, z: 0, r: 0 };
-  private ring: Ring | null = null;
+  ring: Ring | null = null;
   private scanIn = 0;
 
   constructor(private readonly ctx: GameContext) {}

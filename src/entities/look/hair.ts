@@ -54,9 +54,9 @@ interface Ctx {
 /** Scalp cap between `from(φ)` and the hairline, `grow` thick, thinning to nothing at the hairline. */
 function cap(c: Ctx, grow: number, fade: number, from: (ph: number) => number = () => 0, span: readonly [number, number] = [0, TAU]): void {
   const { b, head, look } = c;
-  const ROWS = 14;
+  const ROWS = b.segs(14);
   const open = span[1] - span[0] < TAU - 1e-3;
-  const COLS = open ? 30 : 48;
+  const COLS = b.segs(open ? 30 : 48);
   const pts: V[][] = [];
   const hints: V[][] = [];
   const dirs: V[][] = [];

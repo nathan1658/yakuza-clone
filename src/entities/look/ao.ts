@@ -14,6 +14,8 @@ const STEP_WEIGHT = [1, 0.8, 0.55, 0.35] as const;
 const RAYS = 14;
 const STRENGTH = 1.0;
 const FLOOR = 0.4;
+/** A vertex buried in another part is never seen itself, but its shade bleeds along the seam where the parts meet: keep that soft. */
+const BURIED = 0.72;
 
 /** Cosine-weighted hemisphere directions around +Z (Fibonacci spiral), capped 70° from the pole. */
 const DIRS: readonly (readonly [number, number, number])[] = Array.from({ length: RAYS }, (_, i) => {
@@ -101,6 +103,11 @@ export function bakeAO(pos: ArrayLike<number>, nrm: ArrayLike<number>, index: Ar
     const b = zx * zy * a;
     const tx = 1 + sg * zx * zx * a, ty = sg * b, tz = -sg * zx;
     const bx = b, by = sg + zy * zy * a, bz = -zy;
+    const start = cell(px + zx * LIFT, py + zy * LIFT, pz + zz * LIFT);
+    if (start >= 0 && !outside[start] && !solid[start]) {
+      out[v] = BURIED;
+      continue;
+    }
     let occ = 0;
     for (const [dx, dy, dz] of DIRS) {
       const rx = tx * dx + bx * dy + zx * dz;

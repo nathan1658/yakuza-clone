@@ -183,7 +183,7 @@ function lerpRing(a: Ring, b: Ring, t: number): Ring {
 }
 
 /** Catmull-Rom through ring centres; ring sizes follow the same spline (clamped positive). */
-function subdivide(rings: readonly Ring[], sub: number): Ring[] {
+export function subdivide(rings: readonly Ring[], sub: number): Ring[] {
   if (sub <= 1 || rings.length < 2) return [...rings];
   const out: Ring[] = [];
   const last = rings.length - 1;
@@ -224,8 +224,14 @@ export class MeshBuilder {
   readonly skW: number[] = [];
   readonly idx: number[] = [];
 
-  constructor(readonly p: Proportions) {
+  /** `detail` below 1 thins every surface out: the crowd in the street needs far fewer triangles than the cast. */
+  constructor(readonly p: Proportions, readonly detail = 1) {
     this.s = p.H / REF_HEIGHT;
+  }
+
+  /** Segment count at this level of detail. */
+  segs(n: number, min = 4): number {
+    return this.detail >= 1 ? n : Math.max(min, Math.round(n * this.detail));
   }
 
   get vertexCount(): number {
@@ -307,7 +313,8 @@ export class MeshBuilder {
   }
 
   /** Carry a cross-section along rings (see SweepOpts). */
-  sweep(rings: readonly Ring[], o: SweepOpts, skin: SkinFn, pt: Paint): void {
+  sweep(rings: readonly Ring[], opts: SweepOpts, skin: SkinFn, pt: Paint): void {
+    const o: SweepOpts = this.detail >= 1 ? opts : { ...opts, sides: this.segs(opts.sides), sub: this.segs(opts.sub ?? 1, 1) };
     const rs = subdivide(rings, o.sub ?? 1);
     const n = rs.length;
     if (n < 2) return;
@@ -407,7 +414,7 @@ export class MeshBuilder {
 
   /** Ellipsoid with radii r, rotated by Euler XYZ `rot`; `polar` keeps only [start, length] of the angle from +Y. */
   ellipsoid(c: P, r: P, skin: SkinFn, pt: Paint, o: { segs?: number; rot?: P; polar?: readonly [number, number]; bright?: (p: P, n: P) => number } = {}): void {
-    const segs = o.segs ?? 12;
+    const segs = this.segs(o.segs ?? 12, 5);
     const [p0, pl] = o.polar ?? [0, Math.PI];
     const rows = Math.max(3, Math.ceil((segs * 0.6 * pl) / Math.PI));
     const [cx, cy, cz] = rotation(o.rot ?? [0, 0, 0]);
@@ -433,7 +440,7 @@ export class MeshBuilder {
 
   /** Torus of major radius R and tube radius r in the XY plane, then rotated by `rot`. */
   torus(c: P, R: number, r: number, skin: SkinFn, pt: Paint, o: { rot?: P; seg?: number; tube?: number; flat?: number } = {}): void {
-    const seg = o.seg ?? 20;
+    const seg = this.segs(o.seg ?? 20, 8);
     const [ax, ay, az] = rotation(o.rot ?? [0, 0, 0]);
     const rings: Ring[] = [];
     for (let i = 0; i <= seg; i++) {
@@ -447,7 +454,7 @@ export class MeshBuilder {
   /** Rounded box (superellipsoid) of half extents `h`, rotated by `rot`. */
   box(c: P, h: P, skin: SkinFn, pt: Paint, o: { rot?: P; round?: number; segs?: number } = {}): void {
     const e = o.round ?? 0.25;
-    const segs = o.segs ?? 12;
+    const segs = this.segs(o.segs ?? 12, 8);
     const rows = Math.ceil(segs / 2);
     const [ax, ay, az] = rotation(o.rot ?? [0, 0, 0]);
     const sp = (x: number) => Math.sign(x) * Math.abs(x) ** e;

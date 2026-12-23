@@ -103,10 +103,6 @@ function hennessy(): Furniture[] {
   out.push(item('payphone', 20, 23.4, Math.PI));
   out.push(item('payphone', 56, 23.4, Math.PI));
   out.push(item('hawkerCart', -118, 22.8, Math.PI));
-  // A taxi rank and a minibus stop in the westbound kerb lane.
-  out.push(item('taxi', -135, 18, -HALF_PI, undefined, undefined, 0));
-  out.push(item('taxi', -40, 18, -HALF_PI, undefined, undefined, 1));
-  out.push(item('minibus', 128, 17.8, -HALF_PI, undefined, undefined, 1));
   for (const isl of TRAM_ISLANDS) {
     const z = isl.track === 'N' ? isl.rect.z0 + 0.25 : isl.rect.z1 - 0.25;
     out.push(item('tramShelter', centerX(isl.rect), z, isl.track === 'N' ? 0 : Math.PI, Math.min(8, width(isl.rect) - 6)));

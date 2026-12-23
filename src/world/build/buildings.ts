@@ -24,7 +24,7 @@ const ROOF = 0x2c2a28;
 const SOGO_FACE = 0xb4b2ac;
 
 /** Wall endpoints per side, ordered so MeshBuilder.wall faces outwards. */
-function edge(r: Rect, side: Side): readonly [number, number, number, number] {
+export function edge(r: Rect, side: Side): readonly [number, number, number, number] {
   switch (side) {
     case 'N': return [r.x1, r.z0, r.x0, r.z0];
     case 'S': return [r.x0, r.z1, r.x1, r.z1];

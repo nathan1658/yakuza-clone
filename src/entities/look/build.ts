@@ -11,9 +11,12 @@ import { MeshBuilder } from './MeshBuilder';
 import { PRESETS, randomLook } from './presets';
 import { buildTop, topArmCover, topTucked } from './tops';
 
+/** Pedestrians: about a third of the triangles of a named character. */
+const CROWD_DETAIL = 0.6;
+
 export function resolveLook(a: AppearancePreset | CharacterAppearance): Look {
   if (typeof a !== 'string') return a;
-  return a === 'pedestrian' ? randomLook() : PRESETS[a];
+  return a === 'pedestrian' ? { ...randomLook(), detail: CROWD_DETAIL } : PRESETS[a];
 }
 
 export interface BuiltLook {
@@ -26,7 +29,7 @@ const UNDER_CAP: ReadonlySet<HairStyle> = new Set<HairStyle>(['spiky', 'perm', '
 
 export function buildCharacterGeometry(look: Look): BuiltLook {
   const p = proportions(look);
-  const b = new MeshBuilder(p);
+  const b = new MeshBuilder(p, look.detail);
   const accessories = look.accessories ?? [];
   buildBody(b, look, { arm: topArmCover(look), leg: bottomLegCover(look), tattoo: accessories.includes('tattooArms') });
   const head = new Head(b, look);

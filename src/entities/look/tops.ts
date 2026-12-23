@@ -10,7 +10,7 @@ import {
 } from './body';
 import { waistY } from './bottoms';
 import {
-  add, blend, KIND, lerp, MeshBuilder, norm, paint, shade, smooth, type Paint, type Ring, type V,
+  add, blend, KIND, lerp, MeshBuilder, norm, paint, shade, smooth, subdivide, type Paint, type Ring, type SkinFn, type V,
 } from './MeshBuilder';
 
 type Cloth = 'knit' | 'woven' | 'floral' | 'leather' | 'wool';
@@ -53,6 +53,9 @@ interface TopSpec extends Garment {
   shell?: Shell;
 }
 
+/** Where an untucked garment ends, and the widest point of the hips it hangs from. */
+const HEM_Y = 0.85;
+const HIP_Y = 0.915;
 /** Where every neckline sits (reference metres) and how close it lies against the neck there. */
 const NECK_TOP = 1.506;
 const NECK_EASE = 0.008;
@@ -71,7 +74,7 @@ const TOPS: Readonly<Record<Exclude<TopStyle, 'apron'>, TopSpec>> = {
   singlet: { cloth: 'knit', arm: 0, neck: 'scoop', scoop: 1.335, straps: 0.011 },
   vest: { cloth: 'woven', arm: 0, neck: 'none', shell: { gap: 1.2, top: 1.45, hem: 0.9, inner: TEE, innerDefault: 0xe8e8e8, innerSleeves: true } },
   jacket: { cloth: 'woven', arm: 1, neck: 'none', shell: { gap: 0.8, top: 1.15, hem: 0.86, inner: TEE, innerDefault: 0xe8e8e8, lapels: true } },
-  leather: { cloth: 'leather', arm: 0.78, neck: 'none', shell: { gap: 0.8, top: 1.22, hem: 0.87, inner: { ...DRESS_SHIRT, tucked: false }, innerDefault: 0xa01818, lapels: true } },
+  leather: { cloth: 'leather', arm: 1, neck: 'none', shell: { gap: 0.8, top: 1.22, hem: 0.87, inner: { ...DRESS_SHIRT, tucked: false }, innerDefault: 0xa01818, lapels: true } },
   suit: { cloth: 'wool', arm: 1, neck: 'none', shell: { gap: 0.3, top: 1.28, hem: 0.84, inner: DRESS_SHIRT, innerDefault: 0xe0e0e0, lapels: true, tie: true, buttons: true } },
 };
 
@@ -120,8 +123,8 @@ export function topArmCover(look: Look): number {
 export function buildTop(b: MeshBuilder, look: Look): void {
   const r = resolve(look);
   const w = b.p.w;
-  const base = torsoRings(look, w);
-  const skin = torsoSkin(b);
+  const base = draped(torsoRings(look, w));
+  const skin = hemSkin(b);
   const g = r.body.tucked ? 0.007 : 0.015;
   layer(b, look, base, r.body, r.bodyPaint, g);
   const shellSleeves = r.shell && !r.shell.innerSleeves;
@@ -151,13 +154,15 @@ export function buildTop(b: MeshBuilder, look: Look): void {
 
 /** The torso garment: a closed tube, or a band with a slit/V where it buttons. */
 function layer(b: MeshBuilder, look: Look, base: readonly Ring[], gmt: Garment, pt: Paint, g: number): void {
-  const bottom = gmt.tucked ? waistY(look) - 0.035 : 0.9;
+  const bottom = gmt.tucked ? waistY(look) - 0.035 : HEM_Y;
   // Up to the base of the neck, the ease closing in so the neckline lies against it under any collar.
   const top = gmt.scoop ?? NECK_TOP;
-  const skin = torsoSkin(b);
+  const skin = hemSkin(b);
   const vee = gmt.vee;
   const ease = (y: number) => lerp(g, NECK_EASE, smooth(1.44, NECK_TOP, y));
   const crew = gmt.neck === 'crew';
+  /** The body as it is really drawn round the neck, where it curves too fast for straight lines between rows. */
+  const fine = crew ? subdivide(clip(base, 1.4, 1.6), 5) : base;
   const cloth = (y0: number, y1: number, gap?: (y: number) => number) => grow(clip(base, y0, y1), g, 0.35, (ring) => {
     const e = gmt.scoop ? g : ease(ring.c[1]);
     return { rx: ring.rx + e, rz: ring.rz + e, ...(gap ? { gap: gap(ring.c[1]), thick: 0.004 } : {}) };
@@ -169,7 +174,11 @@ function layer(b: MeshBuilder, look: Look, base: readonly Ring[], gmt: Garment, 
   } else if (crew) {
     // A closed body, then the last few centimetres scooping open in front.
     b.sweep(cloth(bottom, CREW_LOW), opts, skin, pt);
-    b.sweep(cloth(CREW_LOW, top, (y) => Math.max(0.03, CREW_OPEN * scoop(y))), { ...opts, shape: 'band' }, skin, pt);
+    // Sampled finely: the neckline is a curve the garment's own few rings would cut across.
+    const rows = Array.from({ length: 9 }, (_, i) => ringAt(fine, lerp(CREW_LOW, top, i / 8)));
+    b.sweep(grow(rows, 0, 0.35, (ring) => ({
+      rx: ring.rx + ease(ring.c[1]), rz: ring.rz + ease(ring.c[1]), gap: Math.max(0.03, CREW_OPEN * scoop(ring.c[1])), thick: 0.004,
+    })), { ...opts, sub: 1, shape: 'band' }, skin, pt);
   } else {
     b.sweep(cloth(bottom, top), opts, skin, pt);
   }
@@ -180,8 +189,8 @@ function layer(b: MeshBuilder, look: Look, base: readonly Ring[], gmt: Garment, 
     for (let i = 0; i <= n; i++) {
       const a = -Math.PI + (TAU * i) / n;
       const y = Math.abs(a) < CREW_OPEN / 2 ? CREW_LOW + (NECK_TOP - CREW_LOW) * ((2 * Math.abs(a)) / CREW_OPEN) ** (1 / 0.7) : NECK_TOP;
-      const s = surfaceAt(base, TORSO_BUMPS, y, a, ease(y) + 0.0015);
-      rib.push({ c: s.p, rx: 0.006, rz: 0.003, n: 3, f: s.n });
+      const s = surfaceAt(fine, TORSO_BUMPS, y, a, ease(y) + 0.0015);
+      rib.push({ c: s.p, rx: 0.0085, rz: 0.0036, n: 3, f: s.n });
     }
     rib[n] = { ...rib[0] };
     b.sweep(rib, { sides: 6, side: [0, 1, 0] }, skin, { ...pt, color: shade(pt.color, 0.9) });
@@ -202,6 +211,29 @@ function layer(b: MeshBuilder, look: Look, base: readonly Ring[], gmt: Garment, 
   }
 }
 
+/** Below the hips a hem hangs from the widest point instead of following the body in to the crotch. */
+function draped(base: readonly Ring[]): Ring[] {
+  const hip = ringAt(base, HIP_Y);
+  return base.map((r) => {
+    if (r.c[1] >= 0.98) return r;
+    // Squarer and deeper toward the hem: it has both thighs to clear.
+    const u = smooth(0.98, 0.88, r.c[1]);
+    const from = r.c[1] < HIP_Y ? hip : r;
+    return { ...from, c: [0, r.c[1], from.c[2] + 0.004 * u], rx: from.rx + 0.006 * u, rz: from.rz + 0.016 * u, n: lerp(from.n ?? 2.3, 3, u) };
+  });
+}
+
+/** Torso skinning whose hem rides the thighs a little, so a stride pushes the cloth instead of piercing it. */
+function hemSkin(b: MeshBuilder): SkinFn {
+  const torso = torsoSkin(b);
+  return (p) => {
+    const ride = 0.5 * smooth(0.93, 0.84, p[1]);
+    if (ride <= 0) return torso(p);
+    const left = smooth(-0.05, 0.05, p[0]);
+    return [['hips', 1 - ride], ['thighL', ride * left], ['thighR', ride * (1 - left)]];
+  };
+}
+
 /** Sleeves over the arm profile, hemmed at `cover`; short sleeves hang looser. */
 function sleeves(b: MeshBuilder, look: Look, cover: number, pt: Paint, g: number): void {
   if (cover <= 0) return;
@@ -211,7 +243,9 @@ function sleeves(b: MeshBuilder, look: Look, cover: number, pt: Paint, g: number
     const flare = cover < 0.5 ? 0.007 : 0;
     const rings = grow(clip(a.rings, end, Infinity), g, 0.3, (r) => {
       const u = smooth(a.top[1] - 0.05, end, r.c[1]);
-      return { rx: r.rx + g + flare * u, rz: r.rz + g + flare * u };
+      // The seam sits close over the shoulder; the cloth only stands off the arm below it.
+      const ease = g * lerp(0.45, 1, smooth(a.top[1], a.top[1] - 0.07, r.c[1])) + flare * u;
+      return { rx: r.rx + ease, rz: r.rz + ease };
     });
     b.sweep(rings, { sides: 16, sub: 2, bumps: a.bumps, capStart: true, dome: 0.35 }, a.skin, pt);
     if (cover > 0.9) {
@@ -238,11 +272,25 @@ function loop(
   b.sweep(rings, { sides: 8, side: [0, 1, 0], capStart: !closed, capEnd: !closed }, skin, pt);
 }
 
-/** Shirt collar: a neat stand round the neck on the shirt's neckline, open where the shirt is. */
+/** Shirt collar: a leaf folded down all round the neck, high at the back, its points resting on the chest. */
 function collar(b: MeshBuilder, base: readonly Ring[], vee: number, pt: Paint): void {
-  const neck = ringAt(base, NECK_TOP);
-  const a0 = vee / 2 + 0.1;
-  loop(b, NECK_TOP + 0.012, neck.c[2], neck.rx + NECK_EASE + 0.004, neck.rz + NECK_EASE + 0.004, a0, TAU - 2 * a0, 0.016, 0.0025, 0, pt);
+  foldedCollar(b, base, vee / 2 + 0.16, 0.016, 0.026, 0.006, { ...pt, color: shade(pt.color, 0.97) });
+}
+
+/** A strip following the neckline from angle a0 round the back, `back`/`front` half its height there, leaning out at its lower edge. */
+function foldedCollar(b: MeshBuilder, base: readonly Ring[], a0: number, back: number, front: number, out: number, pt: Paint): void {
+  const n = 40;
+  const rings: Ring[] = [];
+  for (let i = 0; i <= n; i++) {
+    const a = a0 + ((TAU - 2 * a0) * i) / n;
+    const f = (0.5 + 0.5 * Math.cos(a)) ** 2;
+    const y = lerp(NECK_TOP + 0.016, NECK_TOP - 0.032, f);
+    const s = surfaceAt(base, TORSO_BUMPS, y, a, NECK_EASE + out);
+    // Square at the back, cut to a point at both ends.
+    const tip = smooth(0, 0.12, Math.min(i, n - i) / n);
+    rings.push({ c: s.p, rx: lerp(back, front, f) * lerp(0.55, 1, tip), rz: 0.0026, n: 4, f: norm([s.n[0], 0.35 + 0.5 * f, s.n[2]]) });
+  }
+  b.sweep(rings, { sides: 8, side: [0, 1, 0], capStart: true, capEnd: true }, torsoSkin(b), pt);
 }
 
 /** Lapels folded back along the opening, then a collar standing round the back of the neck. */
@@ -261,9 +309,7 @@ function lapels(b: MeshBuilder, base: readonly Ring[], gapAt: (y: number) => num
     b.sweep(rings, { sides: 8, sub: 2, capStart: true, capEnd: true }, skin, lapel);
   }
   // The collar stands round the back of the neck over the shell's top, meeting the lapels at the sides.
-  const neck = ringAt(base, NECK_TOP);
-  const a0 = 1.05;
-  loop(b, NECK_TOP - 0.006, neck.c[2], neck.rx + NECK_EASE + 0.011, neck.rz + NECK_EASE + 0.011, a0, TAU - 2 * a0, 0.008 + wide * 0.26, 0.0035, 0, lapel);
+  foldedCollar(b, base, 0.95, 0.01 + wide * 0.2, 0.012 + wide * 0.34, 0.013, lapel);
 }
 
 function tie(b: MeshBuilder, base: readonly Ring[], g: number): void {

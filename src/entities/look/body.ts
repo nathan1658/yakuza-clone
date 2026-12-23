@@ -15,6 +15,8 @@ import {
 export interface Look extends CharacterAppearance {
   /** What is worn under an apron (default 'tshirt'). */
   under?: TopStyle;
+  /** Mesh density, 1 for the cast; the passing crowd gets by on less. */
+  detail?: number;
 }
 
 /** Skin left bare by the clothes: coverage fractions of arm and leg from the top. */
@@ -61,9 +63,9 @@ const TORSO: readonly Row[] = [
   [1.23, 0.008, 0.154, 0.112, 2.35, h({ 5: 0.05, 6: 0.05, 7: -0.04 })],
   [1.3, 0.01, 0.156, 0.118, 2.4, h({ 1: 0.07, 2: 0.07, 5: 0.06, 6: 0.06, 7: -0.03, 8: 0.02, 9: 0.02 })],
   [1.36, 0.004, 0.168, 0.113, 2.5, h({ 1: 0.04, 2: 0.04, 8: 0.05, 9: 0.05 })],
-  [1.405, -0.004, 0.186, 0.104, 2.6, h({ 8: 0.03, 9: 0.03 })],
-  [1.44, -0.01, 0.19, 0.092, 2.7, h({})],
-  [1.465, -0.014, 0.162, 0.078, 2.5, h({})],
+  [1.405, -0.004, 0.178, 0.104, 2.5, h({ 8: 0.03, 9: 0.03 })],
+  [1.44, -0.01, 0.176, 0.092, 2.4, h({})],
+  [1.465, -0.014, 0.148, 0.078, 2.3, h({})],
   [1.488, -0.016, 0.1, 0.068, 2.2, h({})],
   [1.51, -0.012, 0.066, 0.062, 2, h({})],
   [1.545, -0.008, 0.06, 0.059, 2, h({ 10: 0.07 })],
@@ -83,9 +85,9 @@ const TORSO_F: readonly Row[] = [
   [1.235, 0.008, 0.146, 0.106, 2.35, h({ 1: 0.34, 2: 0.34, 7: -0.03 })],
   [1.285, 0.01, 0.15, 0.108, 2.4, h({ 1: 0.4, 2: 0.4, 8: 0.02, 9: 0.02 })],
   [1.335, 0.006, 0.158, 0.106, 2.45, h({ 1: 0.14, 2: 0.14, 8: 0.04, 9: 0.04 })],
-  [1.395, -0.004, 0.174, 0.097, 2.6, h({ 8: 0.03, 9: 0.03 })],
-  [1.432, -0.01, 0.176, 0.086, 2.7, h({})],
-  [1.46, -0.014, 0.148, 0.074, 2.5, h({})],
+  [1.395, -0.004, 0.168, 0.097, 2.5, h({ 8: 0.03, 9: 0.03 })],
+  [1.432, -0.01, 0.164, 0.086, 2.4, h({})],
+  [1.46, -0.014, 0.136, 0.074, 2.3, h({})],
   [1.484, -0.016, 0.092, 0.064, 2.2, h({})],
   [1.508, -0.012, 0.053, 0.052, 2, h({})],
   [1.545, -0.008, 0.049, 0.049, 2, h({})],
@@ -138,9 +140,12 @@ function top4(skin: [BoneName, number][]): Skin {
 /** bicep, tricep, front deltoid, brachioradialis, elbow point (left arm; mirrored for the right). */
 const ARM_BUMP_A: readonly Bump[] = [{ a: 0, w: 0.7 }, { a: Math.PI, w: 0.8 }, { a: 0.5, w: 0.6 }, { a: 0.8, w: 0.6 }, { a: Math.PI, w: 0.4 }];
 const ARM: readonly (readonly [dy: number, dx: number, rx: number, rz: number, h: readonly number[]])[] = [
-  [0.006, -0.01, 0.05, 0.052, [0, 0, 0.02, 0, 0]],
-  [-0.03, 0.004, 0.059, 0.058, [0, 0, 0.05, 0, 0]],
-  [-0.09, 0.002, 0.052, 0.052, [0.02, 0.02, 0.02, 0, 0]],
+  // The deltoid grows out of the trapezius and rolls over the shoulder instead of standing on it.
+  [0.012, -0.076, 0.02, 0.036, [0, 0, 0, 0, 0]],
+  [0.003, -0.045, 0.034, 0.047, [0, 0, 0, 0, 0]],
+  [-0.019, -0.014, 0.048, 0.054, [0, 0, 0.03, 0, 0]],
+  [-0.052, 0, 0.0555, 0.056, [0, 0, 0.05, 0, 0]],
+  [-0.095, 0.002, 0.052, 0.052, [0.02, 0.02, 0.02, 0, 0]],
   [-0.15, 0, 0.046, 0.05, [0.08, 0.06, 0, 0, 0]],
   [-0.22, 0, 0.044, 0.047, [0.05, 0.04, 0, 0, 0]],
   [-0.275, 0, 0.041, 0.044, [0, 0.02, 0, 0, 0]],
@@ -206,7 +211,8 @@ export function arm(b: MeshBuilder, side: 'L' | 'R', look: Look): Limb {
   const hand: BoneName = `hand${side}`;
   const skin: SkinFn = (p) => {
     const dy = p[1] - top[1];
-    const chest = 0.35 * smooth(-0.01, 0.045, dy);
+    // The cap of the shoulder stays with the chest and hands over to the arm across the deltoid.
+    const chest = 0.92 * smooth(0.012, -0.062, Math.abs(p[0]) - Math.abs(top[0])) * smooth(-0.11, -0.03, dy);
     const e = smooth(ELBOW_DY - 0.035, ELBOW_DY + 0.035, dy);
     const wr = smooth(WRIST_DY - 0.02, WRIST_DY + 0.02, dy);
     return top4([['chest', chest], [up, (1 - chest) * e], [fore, (1 - e) * wr], [hand, 1 - wr]]);
