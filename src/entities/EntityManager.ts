@@ -45,7 +45,7 @@ export class EntityManager implements IEntityManager, GameSystem {
 
   private readonly byId = new Map<string, Character>();
   private readonly list: Character[] = [];
-  private readonly clock: FrameClock = { alpha: 1 };
+  private readonly clock: FrameClock = { alpha: 1, voice: null };
   private readonly push = new Vector3();
   private readonly pushB = new Vector3();
   private acc = 0;

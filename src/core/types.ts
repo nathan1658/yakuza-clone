@@ -694,6 +694,10 @@ export interface ICharacterRig {
   /** Tint flash (hit feedback), e.g. 0xffffff for 0.08s. */
   flash(color: number, duration: number): void;
   setOutline(on: boolean, color?: number): void;
+  /** Move the lips for this many seconds, as if speaking (0 stops them). */
+  speak(seconds: number): void;
+  /** Turn head and eyes toward a world point as far as a neck allows; null lets them go. */
+  lookAt(target: Vector3 | null): void;
   update(dt: number): void;
 }
 

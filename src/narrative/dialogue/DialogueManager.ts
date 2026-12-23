@@ -82,12 +82,19 @@ export async function sayLine(
   const view: DialogueLineView = { speaker: sp.name, text: line.text, speakerColor: sp.color };
   if (line.gloss) view.gloss = line.gloss;
   if (choices) view.choices = choices;
+  actor?.rig.speak(speechSec(line.text));
   try {
     const shown = ctx.ui.presentLine(view);
     return await (skip ? Promise.race([shown, skip.fired.then(() => -1)]) : shown);
   } finally {
+    actor?.rig.speak(0);
     restore();
   }
+}
+
+/** How long a line takes to say aloud: a syllable a character. */
+export function speechSec(text: string): number {
+  return Math.min(6, 0.2 + [...text].length * 0.17);
 }
 
 /** The character voicing a speaker: fixed id, else the nearest living one wearing that name. */

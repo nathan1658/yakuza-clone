@@ -160,7 +160,7 @@ function makeCharacter(def: CharacterSpawnDef, id: string) {
     userData: {} as Record<string, unknown>,
     anims: [] as string[],
     rig: {
-      play() {}, getClipDef: clipDef, flash() {}, setOutline() {}, getBone: () => null,
+      play() {}, getClipDef: clipDef, flash() {}, setOutline() {}, speak() {}, lookAt() {}, getBone: () => null,
       attachToHand(_hand: string, o: Object3D | null) {
         if (o) hand.add(o);
       },

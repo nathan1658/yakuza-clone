@@ -22,7 +22,23 @@ export const BONE_PARENT: Readonly<Record<BoneName, BoneName | null>> = {
   thighR: 'hips', shinR: 'thighR', footR: 'shinR',
 };
 
-export const boneIndex = (b: BoneName): number => BONES.indexOf(b);
+/** Finger joints. The rig curls them itself (rig/CharacterRig.ts): clips know nothing of them. */
+export type FingerBone = 'fingersL' | 'tipsL' | 'thumbL' | 'fingersR' | 'tipsR' | 'thumbR';
+export type SkinBone = BoneName | FingerBone;
+
+export const FINGER_BONES: readonly FingerBone[] = ['fingersL', 'tipsL', 'thumbL', 'fingersR', 'tipsR', 'thumbR'];
+
+const FINGER_PARENT: Readonly<Record<FingerBone, SkinBone>> = {
+  fingersL: 'handL', tipsL: 'fingersL', thumbL: 'handL', fingersR: 'handR', tipsR: 'fingersR', thumbR: 'handR',
+};
+
+/** Everything a vertex can be bound to: the animated bones first, then the fingers. */
+export const SKIN_BONES: readonly SkinBone[] = [...BONES, ...FINGER_BONES];
+
+const isFinger = (b: SkinBone): b is FingerBone => b in FINGER_PARENT;
+export const parentOf = (b: SkinBone): SkinBone | null => (isFinger(b) ? FINGER_PARENT[b] : BONE_PARENT[b]);
+
+export const boneIndex = (b: SkinBone): number => SKIN_BONES.indexOf(b);
 
 /** Height the clip library (root offsets, gait strides) is authored for. */
 export const REF_HEIGHT = 1.78;
@@ -46,6 +62,11 @@ export const SEG = {
   ankle: 0.04,
 } as const;
 
+/** Hand joints from the wrist (thumb, knuckles) and from the knuckles (middle joint) in reference metres; x is out of the back of the hand. */
+export const KNUCKLE = [0.004, -0.09, 0] as const;
+export const MIDDLE = [0, -0.042, 0] as const;
+export const THUMB = [-0.008, -0.03, 0.03] as const;
+
 export interface WidthFactors {
   shoulder: number;
   torso: number;
@@ -67,7 +88,7 @@ export interface Proportions {
   readonly H: number;
   readonly w: WidthFactors;
   /** Bind-pose offset of each bone from its parent (bones are unrotated in bind). */
-  readonly offsets: Readonly<Record<BoneName, readonly [number, number, number]>>;
+  readonly offsets: Readonly<Record<SkinBone, readonly [number, number, number]>>;
 }
 
 export function widthFactors(a: Pick<CharacterAppearance, 'build' | 'female'>): WidthFactors {
@@ -87,6 +108,9 @@ export function proportions(a: Pick<CharacterAppearance, 'height' | 'build' | 'f
   const w = widthFactors(a);
   const sx = SEG.shoulderX * H * w.shoulder;
   const hx = SEG.hipX * H * w.hip;
+  const s = H / REF_HEIGHT;
+  const k = Math.sqrt(w.limb);
+  const finger = (x: number, [dx, dy, dz]: readonly [number, number, number]): [number, number, number] => [x * dx * k * s, dy * s, dz * k * s];
   return {
     H,
     w,
@@ -108,14 +132,20 @@ export function proportions(a: Pick<CharacterAppearance, 'height' | 'build' | 'f
       shinR: [0, -SEG.thigh * H, 0],
       footL: [0, -SEG.shin * H, 0],
       footR: [0, -SEG.shin * H, 0],
+      fingersL: finger(1, KNUCKLE),
+      fingersR: finger(-1, KNUCKLE),
+      tipsL: finger(1, MIDDLE),
+      tipsR: finger(-1, MIDDLE),
+      thumbL: finger(1, THUMB),
+      thumbR: finger(-1, THUMB),
     },
   };
 }
 
 /** Bind-pose position of a bone in rig space (sum of offsets up the chain). */
-export function bindPosition(p: Proportions, bone: BoneName, out: [number, number, number] = [0, 0, 0]): [number, number, number] {
+export function bindPosition(p: Proportions, bone: SkinBone, out: [number, number, number] = [0, 0, 0]): [number, number, number] {
   out[0] = 0; out[1] = 0; out[2] = 0;
-  for (let b: BoneName | null = bone; b; b = BONE_PARENT[b]) {
+  for (let b: SkinBone | null = bone; b; b = parentOf(b)) {
     const o = p.offsets[b];
     out[0] += o[0]; out[1] += o[1]; out[2] += o[2];
   }

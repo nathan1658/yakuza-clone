@@ -7,44 +7,68 @@ import { add, KIND, lerp, MeshBuilder, norm, paint, rigid, sub, type P, type Pai
 const GOLD = paint(0xd4a93a, KIND.metal, 0.28, 1);
 const STEEL = paint(0xb8b8c0, KIND.metal, 0.32, 1);
 const LENS = paint(0x07080b, KIND.glass, 0.04);
-const FRAME = paint(0x111111, KIND.plain, 0.3);
 const WIRE = paint(0x8c8578, KIND.metal, 0.35, 1);
 
 type AccessoryBuilder = (b: MeshBuilder, look: Look, head: Head) => void;
 
 const HEAD = rigid('head');
 
-/** Temple arm from the frame's outer end back over the ear. */
-function templeArms(head: Head, b: MeshBuilder, pt: Paint): void {
-  for (const x of [1, -1]) {
-    const rings: Ring[] = [
-      { c: head.face(x * 0.061, 0.02, 0.012).p, rx: 0.0022, rz: 0.003, n: 3 },
-      ...[1.05, 1.3, 1.56, 1.72].map((ph): Ring => ({ c: head.surf(1.38, x * ph, 0.0055), rx: 0.0024, rz: 0.0018, n: 3, f: head.normal(1.38, x * ph) })),
-    ];
-    b.sweep(rings, { sides: 6, sub: 2, capStart: true, capEnd: true, side: [0, 1, 0] }, HEAD, pt);
-  }
+/** Outline of a lens round its centre: half width and height, drooping (`drop`) toward the outer cheek. */
+interface LensShape {
+  w: number;
+  up: number;
+  down: number;
+  drop: number;
+  /** Superellipse exponent. */
+  n: number;
 }
 
-const sunglasses: AccessoryBuilder = (b, _look, head) => {
-  for (const x of [1, -1]) {
-    const s = head.face(x * 0.033, 0.011, 0.017);
-    b.ellipsoid(s.p, [0.0215, 0.0158, 0.0042], HEAD, LENS, { segs: 16, rot: [0, Math.atan2(s.n[0], s.n[2]) * 0.6, 0] });
-  }
-  const bar: Ring[] = [-0.061, -0.034, 0, 0.034, 0.061].map((x) => ({
-    c: head.face(x, x === 0 ? 0.02 : 0.026, 0.018).p, rx: 0.0034, rz: 0.003, n: 3, f: [0, 0, 1],
-  }));
-  b.sweep(bar, { sides: 6, sub: 3, capStart: true, capEnd: true, side: [0, 1, 0] }, HEAD, FRAME);
-  templeArms(head, b, FRAME);
-};
+/** Points of a lens rim: a curved pane standing in front of the eye, wrapping back at the temple. */
+function rim(head: Head, side: number, shape: LensShape, out: number, k: number, u: number): V {
+  const a = (TAU * k) / 32;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const e = 2 / shape.n;
+  const dx = Math.sign(c) * Math.abs(c) ** e * shape.w * u;
+  const dy = Math.sign(s) * Math.abs(s) ** e * (s > 0 ? shape.up : shape.down) * u;
+  const x = 0.0325 + dx + (dy < 0 ? -dy * shape.drop : 0);
+  const front = Math.max(head.face(0.012, 0.024).p[2], head.face(0.03, 0.03).p[2]);
+  return [head.c[0] + side * x, head.c[1] + 0.0095 + dy, front + out - 4.6 * Math.max(0, x - 0.012) ** 2 - 0.0008 * Math.abs(dy / shape.down)];
+}
 
-const glasses: AccessoryBuilder = (b, _look, head) => {
-  for (const x of [1, -1]) {
-    const s = head.face(x * 0.032, 0.011, 0.014);
-    b.torus(s.p, 0.0165, 0.0017, HEAD, WIRE, { rot: [0, Math.atan2(s.n[0], s.n[2]) * 0.6, 0], seg: 18, tube: 5 });
+/** A pair of glasses: two panes with rims, a bridge, arms to the ears. */
+function spectacles(b: MeshBuilder, head: Head, shape: LensShape, lens: Paint | null, frame: Paint, wire: number): void {
+  const out = 0.006;
+  for (const side of [1, -1]) {
+    if (lens) {
+      const pts = [0, 0.35, 0.7, 0.99].map((u) => Array.from({ length: 32 }, (_, k) => rim(head, side, shape, out + 0.0012 * (1 - u * u), k, u)));
+      b.grid(pts, pts.map((row) => row.map((): P => [side * 0.2, 0, 1])), HEAD, lens);
+      const backs = pts.map((row) => row.map((p): P => [p[0], p[1], p[2] - 0.0014]));
+      b.grid(backs, backs.map((row) => row.map((): P => [side * -0.2, 0, -1])), HEAD, lens);
+    }
+    const ring: Ring[] = Array.from({ length: 33 }, (_, k) => ({ c: rim(head, side, shape, out, k % 32, 1), rx: wire, rz: wire }));
+    b.sweep(ring, { sides: 6, side: [0, 0, 1] }, HEAD, frame);
+    const hinge = rim(head, side, shape, out - 0.001, 3, 1.02);
+    const arm: Ring[] = [
+      { c: hinge, rx: wire * 1.1, rz: wire * 1.5, n: 3 },
+      ...[1.12, 1.32, 1.56, 1.74].map((ph, i): Ring => ({ c: head.surf(1.39 + 0.012 * i, side * ph, 0.0065), rx: wire * 1.2, rz: wire, n: 3, f: head.normal(1.39, side * ph) })),
+    ];
+    b.sweep(arm, { sides: 6, sub: 3, capStart: true, capEnd: true, side: [0, 1, 0] }, HEAD, frame);
   }
-  b.sweep([-0.016, 0, 0.016].map((x) => ({ c: head.face(x, 0.016, 0.014).p, rx: 0.0015, rz: 0.0015 })), { sides: 5, sub: 2 }, HEAD, WIRE);
-  templeArms(head, b, WIRE);
-};
+  const inner = rim(head, 1, shape, out, 13, 1);
+  const mid = head.face(0, 0.0135, 0.0095).p;
+  const bridge = (dy: number, dz: number): Ring[] => [1, 0.5, 0, -0.5, -1].map((u) => ({
+    c: [head.c[0] + u * (inner[0] - head.c[0]), inner[1] + dy + 0.0016 * (1 - u * u), lerp(Math.max(mid[2], inner[2]) + dz, inner[2], u * u)], rx: wire, rz: wire,
+  }));
+  b.sweep(bridge(0, 0), { sides: 6, sub: 2 }, HEAD, frame);
+  if (lens) b.sweep(bridge(0.0072, -0.001), { sides: 6, sub: 2 }, HEAD, frame);
+}
+
+/** Aviators: big dark teardrops on gold wire. */
+const sunglasses: AccessoryBuilder = (b, _look, head) => spectacles(b, head, { w: 0.0238, up: 0.0165, down: 0.0205, drop: 0.16, n: 2.35 }, LENS, GOLD, 0.0011);
+
+/** Office glasses: squared rims, clear panes. */
+const glasses: AccessoryBuilder = (b, _look, head) => spectacles(b, head, { w: 0.0222, up: 0.0135, down: 0.0155, drop: 0.04, n: 2.9 }, null, WIRE, 0.00125);
 
 /** A heavy chain lying on the chest, dipping at the front; it shows wherever the shirt is open. */
 const goldChain: AccessoryBuilder = (b, look) => {
@@ -53,15 +77,15 @@ const goldChain: AccessoryBuilder = (b, look) => {
   for (let i = 0; i <= 40; i++) {
     const a = (TAU * i) / 40;
     const y = 1.462 - 0.07 * Math.max(0, Math.cos(a)) ** 3;
-    const s = surfaceAt(base, TORSO_BUMPS, y, a, 0.006);
-    rings.push({ c: s.p, rx: 0.0042, rz: 0.0042 });
+    const s = surfaceAt(base, TORSO_BUMPS, y, a, 0.0075);
+    rings.push({ c: s.p, rx: 0.0038, rz: 0.0038 });
   }
   rings[40] = { ...rings[0] };
   b.sweep(rings, { sides: 6 }, torsoSkin(b), GOLD);
 };
 
 const cigarette: AccessoryBuilder = (b, _look, head) => {
-  const a = head.face(0.017, -0.0515, 0.001).p;
+  const a = head.face(0.0165, -0.0508, 0.0005).p;
   const dir = norm([0.28, -0.22, 1]);
   const at = (d: number): V => add(a, [dir[0] * d, dir[1] * d, dir[2] * d]);
   const r = 0.0042;
@@ -111,8 +135,8 @@ const headband: AccessoryBuilder = (b, _look, head) => {
 
 const earring: AccessoryBuilder = (b, _look, head) => {
   const th = Math.PI / 2 + 0.04;
-  const ph = Math.PI / 2 + 0.13;
-  const lobe = add(head.surf(th, ph, 0.004), [0.002, -0.035, 0.004]);
+  const ph = Math.PI / 2 + 0.16;
+  const lobe = add(head.surf(th, ph, 0.004), [0.003, -0.0375, 0.0045]);
   b.torus(lobe, 0.0065, 0.0013, HEAD, GOLD, { rot: [0, Math.PI / 2 - 0.3, 0], seg: 14, tube: 5 });
 };
 

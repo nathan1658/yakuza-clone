@@ -169,7 +169,7 @@ function makeGame(debug: { chapter?: number; skipIntro?: boolean } = {}) {
     const c = {
       id, kind: 'character', role, faction: 'neutral', displayName: name, object3d, position: object3d.position,
       facing: 0, brain: null, idleClip: 'idle', combatState: 'idle', hp: 100, maxHp: 100,
-      rig: { getClipDef: (clip: string) => ({ loop: clip === 'idle' }) },
+      rig: { getClipDef: (clip: string) => ({ loop: clip === 'idle' }), speak: () => undefined, lookAt: () => undefined },
       isAlive: () => alive,
       ko: () => void (alive = false),
       getForward: (out = new Vector3()) => out.set(Math.sin(c.facing), 0, Math.cos(c.facing)),

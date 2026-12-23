@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Accessory, BottomStyle, CharacterAppearance, HairStyle, TopStyle } from '../../core/types';
-import { BONES } from '../rig/skeleton';
+import { SKIN_BONES } from '../rig/skeleton';
 import { acquireLook, buildCharacterGeometry, releaseLook } from './build';
 import { PRESETS, randomLook } from './presets';
 
@@ -25,11 +25,11 @@ function check(a: CharacterAppearance): void {
   const { geometry: g, proportions: p } = buildCharacterGeometry(a);
   const n = g.getAttribute('position').count;
   expect(n).toBeGreaterThan(300);
-  for (const name of ['normal', 'color', 'accent', 'mat', 'ao', 'skinIndex', 'skinWeight', 'hullNormal']) {
+  for (const name of ['normal', 'color', 'accent', 'mat', 'ao', 'skinIndex', 'skinWeight', 'hullNormal', 'face']) {
     expect(g.getAttribute(name).count, name).toBe(n);
   }
   const skin = g.getAttribute('skinIndex').array;
-  expect(max(skin)).toBeLessThan(BONES.length);
+  expect(max(skin)).toBeLessThan(SKIN_BONES.length);
   const idx = g.index!.array;
   expect(max(idx)).toBeLessThan(n);
   const pos = g.getAttribute('position');

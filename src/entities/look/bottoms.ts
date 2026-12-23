@@ -5,7 +5,7 @@
  */
 import type { BoneName, BottomStyle } from '../../core/types';
 import {
-  clip, grow, leg, legY, ringAt, surfaceAt, TAU, TORSO_BUMPS, torsoRings, torsoSkin, type Look,
+  around, clip, grow, KNEE_DY, leg, legY, ringAt, surfaceAt, TAU, TORSO_BUMPS, torsoRings, torsoSkin, type Look,
 } from './body';
 import { blend, KIND, lerp, MeshBuilder, paint, shade, smooth, type Paint, type Ring } from './MeshBuilder';
 
@@ -29,8 +29,8 @@ interface BottomSpec {
 }
 
 const BOTTOMS: Readonly<Record<BottomStyle, BottomSpec>> = {
-  jeans: { kind: KIND.denim, rough: 0.86, leg: 1, waist: 1.03, seat: 0.007, ease: 0.009, knee: 0.056, hem: 0.049, belt: 0x3a2616, pockets: true, cuffs: true },
-  slacks: { kind: KIND.wool, rough: 0.76, leg: 1, waist: 1.045, seat: 0.01, ease: 0.014, knee: 0.064, hem: 0.054, belt: 0x141414, crease: true },
+  jeans: { kind: KIND.denim, rough: 0.86, leg: 1, waist: 1.03, seat: 0.007, ease: 0.009, knee: 0.063, hem: 0.057, belt: 0x3a2616, pockets: true, cuffs: true },
+  slacks: { kind: KIND.wool, rough: 0.76, leg: 1, waist: 1.045, seat: 0.01, ease: 0.014, knee: 0.071, hem: 0.066, belt: 0x141414, crease: true },
   shorts: { kind: KIND.woven, rough: 0.85, leg: 0.36, waist: 1.02, seat: 0.01, ease: 0.02, knee: 0, hem: 0, belt: 0x2a2a2a },
   skirt: { kind: KIND.woven, rough: 0.7, leg: 0, waist: 1.045, seat: 0.012, ease: 0, knee: 0, hem: 0, skirt: true },
 };
@@ -50,11 +50,13 @@ export function buildBottom(b: MeshBuilder, look: Look, tucked: boolean): void {
   const skin = torsoSkin(b);
   if (spec.skirt) return skirt(b, base, spec, pt);
   // The seat's lowest rings widen to bridge the thighs, as a trouser crotch does.
+  // Creases fan out of the crotch and under the belt.
+  const seatPt: Paint = { ...pt, fold: (p) => 0.75 * around(p[1], 0.86, 0.045) * smooth(0.16, 0.05, Math.abs(p[0])) + 0.2 * around(p[1], spec.waist - 0.05, 0.03) };
   const seat = grow(clip(base, 0.8, spec.waist), spec.seat, 0.6, (r) => {
     const k = smooth(0.9, 0.835, r.c[1]);
     return { rx: r.rx + spec.seat + 0.035 * k, rz: r.rz + spec.seat + 0.008 * k };
   });
-  b.sweep(seat, { sides: 24, sub: 2, bumps: TORSO_BUMPS, capStart: true, dome: 0.35 }, skin, pt);
+  b.sweep(seat, { sides: 24, sub: 2, level: true, bumps: TORSO_BUMPS, capStart: true, dome: 0.2 }, skin, seatPt);
   const crease = spec.crease ? [{ a: 0, w: 0.09 }] : [];
   for (const side of ['L', 'R'] as const) {
     const l = leg(b, side, look);
@@ -70,7 +72,13 @@ export function buildBottom(b: MeshBuilder, look: Look, tucked: boolean): void {
         h: [...(r.h ?? []).map((v) => (v > 0 ? v : v * 0.3)), spec.crease ? 0.05 : 0],
       };
     });
-    b.sweep(rings, { sides: 18, sub: 2, bumps: [...l.bumps, ...crease], capStart: true }, l.skin, pt);
+    // Bunched where the thigh meets the seat, at the knee, and most of all where the hem breaks on the shoe.
+    const legPt: Paint = { ...pt, fold: (p) => {
+      const dy = p[1] - l.top[1];
+      const long = spec.leg >= 1 ? 1 : 0;
+      return Math.min(1, 0.7 * around(dy, 0.01, 0.06) + 0.62 * long * around(dy, KNEE_DY + 0.01, 0.075) + 0.95 * long * around(p[1], 0.075, 0.075) + 0.12);
+    } };
+    b.sweep(rings, { sides: 20, sub: 2, bumps: [...l.bumps, ...crease], capStart: true }, l.skin, legPt);
     if (spec.cuffs) {
       const r = ringAt(rings, end + 0.02);
       const cuff = paint(blend(look.bottomColor, 0xb8c0cc, 0.28), spec.kind, spec.rough);
@@ -118,7 +126,7 @@ function skirt(b: MeshBuilder, base: readonly Ring[], spec: BottomSpec, pt: Pain
   const at = (y: number, k: number, g: number): Ring => ({ ...hip, c: [0, y, hip.c[2]], rx: hip.rx * k + g, rz: hip.rz * k + g, h: hip.h?.map((v) => v * 0.5) });
   const rings: Ring[] = [
     { ...waist, rx: waist.rx + spec.seat, rz: waist.rz + spec.seat, h: waist.h?.map((v) => v * 0.5) },
-    at(0.97, 1, 0.016), at(0.9, 1, 0.02), at(0.8, 1.03, 0.03), at(0.68, 1.07, 0.04), at(0.56, 1.1, 0.05),
+    at(0.97, 1, 0.016), at(0.9, 1, 0.02), at(0.8, 1, 0.02), at(0.68, 1, 0.024), at(0.56, 1, 0.03),
   ].reverse();
   const skin = (p: readonly [number, number, number]) => {
     const lower = 0.55 * smooth(0.9, 0.62, p[1]);
@@ -126,5 +134,5 @@ function skirt(b: MeshBuilder, base: readonly Ring[], spec: BottomSpec, pt: Pain
     const s: [BoneName, number][] = [['hips', 1 - lower], ['thighL', lower * left], ['thighR', lower * (1 - left)]];
     return s;
   };
-  b.sweep(rings, { sides: 24, sub: 2, bumps: TORSO_BUMPS }, skin, pt);
+  b.sweep(rings, { sides: 24, sub: 2, level: true, bumps: TORSO_BUMPS }, skin, pt);
 }

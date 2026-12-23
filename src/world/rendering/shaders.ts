@@ -190,7 +190,7 @@ vec3 reflKnee(vec3 c, float k) {
 vec3 groundReflection(float puddle) {
   vec2 p = vWorldPos.xz * 5.0;
   vec2 ripple = (vec2(worldNoise(p + uTime * 4.0), worldNoise(p.yx - uTime * 4.0)) - 0.5) * 0.008 * uRain;
-  vec3 sharp = reflKnee(reflSample(vWorldPos, ripple, 0.0), 0.25);
+  vec3 sharp = reflKnee(reflSample(vWorldPos, ripple, 0.0), 0.8);
   vec3 smear = vec3(0.0);
   for (int i = -2; i <= 2; i++) smear += reflKnee(reflSample(vWorldPos, vec2(0.0, float(i) * 0.02), 2.2), 0.9);
   return mix(smear * 0.2 * uWet * vGround.y, sharp, puddle) * reflFresnel(vWorldPos);

@@ -76,7 +76,7 @@ function makeCharacter(def: CharacterSpawnDef, id: string) {
     heldWeapon: null, brain: null as { update(t: GameTime): void } | null, hyperArmor: false, invulnerable: false,
     userData: {} as Record<string, unknown>,
     rig: {
-      play() {}, getClipDef: clipDef, flash() {}, setOutline() {}, getBone: () => null,
+      play() {}, getClipDef: clipDef, flash() {}, setOutline() {}, speak() {}, lookAt() {}, getBone: () => null,
       attachToHand(_hand: string, o: Object3D | null) {
         if (o) hand.add(o);
       },

@@ -11,14 +11,13 @@
  * sweep can describe shades smoothly without hand-written normals.
  */
 import { BufferGeometry, Color, Float32BufferAttribute, Uint16BufferAttribute, Uint32BufferAttribute } from 'three';
-import type { BoneName } from '../../core/types';
-import { bindPosition, boneIndex, REF_HEIGHT, type Proportions } from '../rig/skeleton';
+import { bindPosition, boneIndex, REF_HEIGHT, type Proportions, type SkinBone } from '../rig/skeleton';
 
 export type P = readonly [number, number, number];
 export type V = [number, number, number];
 
 /** [bone, weight] pairs; weights are normalised on write. */
-export type Skin = readonly (readonly [BoneName, number])[];
+export type Skin = readonly (readonly [SkinBone, number])[];
 export type SkinFn = (p: P) => Skin;
 
 /** Surface kinds the character shader knows (see rig/materials.ts). */
@@ -26,6 +25,9 @@ export const KIND = {
   plain: 0, skin: 1, knit: 2, woven: 3, denim: 4, leather: 5, hair: 6, floral: 7,
   wool: 8, rubber: 9, metal: 10, glass: 11, eye: 12, tattoo: 13,
 } as const;
+
+/** How far a point follows the jaw, the eyelid, the brow and the gaze (rig/FaceAnimator.ts). */
+export type FaceWeights = readonly [jaw: number, lid: number, brow: number, gaze: number];
 
 export interface Paint {
   /** sRGB hex. */
@@ -39,6 +41,10 @@ export interface Paint {
   readonly glow?: number;
   /** Per-vertex colour override (reference-space position → sRGB hex). */
   readonly colorAt?: (p: P) => number;
+  /** Which moving part of the face a point belongs to. */
+  readonly face?: (p: P) => FaceWeights;
+  /** How much the cloth creases here, 0..1 (bent joints, a waist, a hem breaking on a shoe). */
+  readonly fold?: (p: P) => number;
 }
 
 export interface Bump {
@@ -64,6 +70,12 @@ export interface Ring {
 }
 
 export interface SweepOpts {
+  /**
+   * Keep every cross-section horizontal instead of square to the path. The
+   * torso is given as heights, so anything laid on it (surfaceAt) only meets
+   * it if a drifting spine does not tilt the sections.
+   */
+  readonly level?: boolean;
   /** Points around the cross-section (per arc for bands). */
   sides: number;
   bumps?: readonly Bump[];
@@ -134,7 +146,7 @@ export function paint(color: number, kind: number, rough: number, metal = 0, ext
 }
 
 /** Rigid binding to one bone. */
-export const rigid = (bone: BoneName): SkinFn => {
+export const rigid = (bone: SkinBone): SkinFn => {
   const skin: Skin = [[bone, 1]];
   return () => skin;
 };
@@ -215,11 +227,14 @@ function perp(ref: P, t: P, alt: P): V {
 export class MeshBuilder {
   /** Height scale relative to the reference body. */
   readonly s: number;
+  private readonly colors = new Map<number, P>();
   readonly pos: number[] = [];
   readonly nrm: number[] = [];
   readonly col: number[] = [];
   readonly acc: number[] = [];
   readonly mat: number[] = [];
+  /** FaceWeights; cloth keeps its creasing in the first slot, below zero. */
+  readonly fac: number[] = [];
   readonly skI: number[] = [];
   readonly skW: number[] = [];
   readonly idx: number[] = [];
@@ -239,23 +254,37 @@ export class MeshBuilder {
   }
 
   /** Bind joint of `bone` plus an offset, in reference metres. */
-  at(bone: BoneName, dx = 0, dy = 0, dz = 0): V {
+  at(bone: SkinBone, dx = 0, dy = 0, dz = 0): V {
     const j = bindPosition(this.p, bone);
     return [j[0] / this.s + dx, j[1] / this.s + dy, j[2] / this.s + dz];
+  }
+
+  /** sRGB hex to linear, remembered: a mesh has tens of thousands of vertices in a few hundred colours. */
+  private linear(hex: number): P {
+    let c = this.colors.get(hex);
+    if (!c) {
+      _c.set(hex);
+      this.colors.set(hex, (c = [_c.r, _c.g, _c.b]));
+    }
+    return c;
   }
 
   vertex(p: P, n: P, skin: Skin, pt: Paint, bright = 1, accent?: P): number {
     const s = this.s;
     this.pos.push(p[0] * s, p[1] * s, p[2] * s);
     this.nrm.push(n[0], n[1], n[2]);
-    _c.set(pt.colorAt ? pt.colorAt(p) : pt.color).multiplyScalar(bright);
-    this.col.push(_c.r, _c.g, _c.b);
+    const c = this.linear(pt.colorAt ? pt.colorAt(p) : pt.color);
+    this.col.push(c[0] * bright, c[1] * bright, c[2] * bright);
     if (accent) this.acc.push(accent[0], accent[1], accent[2]);
     else {
-      _c.set(pt.accent ?? pt.color);
-      this.acc.push(_c.r, _c.g, _c.b);
+      const k = this.linear(pt.accent ?? pt.color);
+      this.acc.push(k[0], k[1], k[2]);
     }
     this.mat.push(pt.rough, pt.metal, pt.kind, pt.glow ?? 0);
+    if (pt.face) {
+      const f = pt.face(p);
+      this.fac.push(f[0], f[1], f[2], f[3]);
+    } else this.fac.push(pt.fold ? -pt.fold(p) : 0, 0, 0, 0);
     let total = 0;
     for (let i = 0; i < 4; i++) total += skin[i]?.[1] ?? 0;
     for (let i = 0; i < 4; i++) {
@@ -329,8 +358,9 @@ export class MeshBuilder {
     const dist = [0];
     for (let i = 1; i < n; i++) dist.push((total += len(sub(rs[i].c, rs[i - 1].c))));
     for (let i = 0; i < n; i++) {
-      const t = norm(sub(rs[Math.min(n - 1, i + 1)].c, rs[Math.max(0, i - 1)].c));
-      tangents.push(t);
+      const along = norm(sub(rs[Math.min(n - 1, i + 1)].c, rs[Math.max(0, i - 1)].c));
+      tangents.push(along);
+      const t: V = o.level ? [0, along[1] < 0 ? -1 : 1, 0] : along;
       const r = rs[i];
       const f = perp(r.f ?? F, t, S);
       const sv = perp(S, t, cross(t, f));
@@ -483,6 +513,7 @@ export class MeshBuilder {
     g.setAttribute('color', new Float32BufferAttribute(this.col, 3));
     g.setAttribute('accent', new Float32BufferAttribute(this.acc, 3));
     g.setAttribute('mat', new Float32BufferAttribute(this.mat, 4));
+    g.setAttribute('face', new Float32BufferAttribute(this.fac, 4));
     g.setAttribute('ao', new Float32BufferAttribute(ao, 1));
     g.setAttribute('skinIndex', new Uint16BufferAttribute(this.skI, 4));
     g.setAttribute('skinWeight', new Float32BufferAttribute(this.skW, 4));
@@ -511,25 +542,24 @@ function rot3(r0: P, r1: P, r2: P, v: P): V {
 
 /** Normals averaged over coincident vertices, so an inflated outline hull has no cracks at seams. */
 function smoothNormals(pos: readonly number[], nrm: readonly number[]): Float32Array {
+  const n = pos.length / 3;
   const out = new Float32Array(nrm.length);
-  const groups = new Map<number, number[]>();
+  const first = new Map<number, number>();
+  const group = new Int32Array(n);
+  const sum = new Float64Array(nrm.length);
   // 0.1 mm cells packed exactly into one number (16 bits per axis covers ±3.2 m).
   const q = (x: number) => Math.round(x * 1e4) + 32768;
-  for (let i = 0; i < pos.length; i += 3) {
-    const key = q(pos[i]) + q(pos[i + 1]) * 65536 + q(pos[i + 2]) * 4294967296;
-    let list = groups.get(key);
-    if (!list) groups.set(key, (list = []));
-    list.push(i);
+  for (let i = 0; i < n; i++) {
+    const key = q(pos[i * 3]) + q(pos[i * 3 + 1]) * 65536 + q(pos[i * 3 + 2]) * 4294967296;
+    let g = first.get(key);
+    if (g === undefined) first.set(key, (g = i));
+    group[i] = g;
+    for (let a = 0; a < 3; a++) sum[g * 3 + a] += nrm[i * 3 + a];
   }
-  for (const list of groups.values()) {
-    let x = 0, y = 0, z = 0;
-    for (const i of list) {
-      x += nrm[i]; y += nrm[i + 1]; z += nrm[i + 2];
-    }
-    const l = Math.hypot(x, y, z) || 1;
-    for (const i of list) {
-      out[i] = x / l; out[i + 1] = y / l; out[i + 2] = z / l;
-    }
+  for (let i = 0; i < n; i++) {
+    const g = group[i] * 3;
+    const l = Math.sqrt(sum[g] ** 2 + sum[g + 1] ** 2 + sum[g + 2] ** 2) || 1;
+    for (let a = 0; a < 3; a++) out[i * 3 + a] = sum[g + a] / l;
   }
   return out;
 }
