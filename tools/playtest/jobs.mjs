@@ -118,7 +118,7 @@ export function install() {
     const cam = g.engine.camera;
     cam.updateMatrixWorld(true);
     const n = s.clone().project(cam);
-    const drag = (type, x, y) => root.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerType: 'touch' }));
+    const drag = (type, x, y) => root.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerType: 'mouse' }));
     const push = (v) => Math.max(-14, Math.min(14, v * 26));
     drag('pointerdown', 400, 300); drag('pointermove', 400 - push(n.x), 300 + push(n.y)); drag('pointerup', 400, 300);
     // The finder says what is wrong with the picture: believe it.

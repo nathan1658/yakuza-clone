@@ -13,6 +13,9 @@ Everything you see and hear is made in code: characters, streets, signs, music a
 | ![鬼仔輝 at the water](docs/screenshots/mole.jpg) | ![烏鴉 in the plaza](docs/screenshots/crow.jpg) |
 | ![The last blow, on a button prompt](docs/screenshots/finisher.jpg) | ![Karaoke](docs/screenshots/karaoke.jpg) |
 | ![Skills](docs/screenshots/skills.jpg) | ![Map](docs/screenshots/map.jpg) |
+| ![A delivery against the clock](docs/screenshots/delivery.jpg) | ![波子 comes home](docs/screenshots/cat.jpg) |
+| ![骰王明's table](docs/screenshots/dice.jpg) | ![A junk through the viewfinder](docs/screenshots/photo.jpg) |
+| ![The ring on the promenade](docs/screenshots/ring.jpg) | ![鐵膝阿泰](docs/screenshots/champion.jpg) |
 | ![Settings](docs/screenshots/settings.jpg) | ![Touch controls](docs/screenshots/touch.jpg) |
 
 ## Play
@@ -47,7 +50,8 @@ Difficulty, camera, picture quality, volume and vibration are under 設定 on th
 - **Three fighting styles**: 街頭 from the start, 詠春 from an old fisherman, 洪拳 from the lady at the fishball stall.
 - **Fourteen heat actions**, picked by the situation: a stool in your hand, a wall behind him, a drawn knife, 山雞 at your side.
 - **Parries, combos, ranks and skills**: every fight gets a report card and experience to spend.
-- **Five substories**, a karaoke rhythm game, street fights, shops and taxis.
+- **Eleven substories (支線任務)**, most with a game of their own: a milk tea run against the clock, a cat who won't be chased, a husband to tail, a crooked dice table, three pictures for a photographer who can't walk, a karaoke song, a boxing ring on the waterfront with a Muay Thai champion in it.
+- **A street to live in**: shops, taxis, trams, stray cats, and 東星 round the next corner.
 
 ## Develop
 

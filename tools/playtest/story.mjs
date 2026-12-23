@@ -87,7 +87,9 @@ await t.eval(({ APPROACH, skip, choice, side }) => {
     const offer = g.interactions.current;
     const at = offer?.getPosition();
     // (A counter keeps him 2.6 m from a stallholder.)
-    if (!spot && at && Math.hypot(at.x - main.position.x, at.z - main.position.z) < (offer.id.startsWith('hs_') ? 3.1 : 1.6)) { letGo(); tap('KeyE', 0.15); }
+    // Whoever walks along yields to everybody else: a prompt from him means the counter is still a step away.
+    const friend = offer?.id.startsWith('talk_') && offer.priority < 0;
+    if (!spot && at && !friend && Math.hypot(at.x - main.position.x, at.z - main.position.z) < (offer.id.startsWith('hs_') ? 3.1 : 1.6)) { letGo(); tap('KeyE', 0.15); }
   };
   const fight = () => {
     const p = g.entities.player;

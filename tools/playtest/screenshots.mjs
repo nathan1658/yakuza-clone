@@ -3,7 +3,8 @@
  *
  *   node tools/playtest/screenshots.mjs [scene…]     (default: all of them)
  *
- * Story stills come from `story.mjs <chapter> <out> --hd` instead.
+ * Story stills come from `story.mjs <chapter> <out> --hd` instead, side quests
+ * from the same with `--side=<quest id>`.
  */
 import { mkdirSync } from 'node:fs';
 import { launch, open } from './harness.mjs';
@@ -124,8 +125,10 @@ const SCENES = {
       if (s.row) await t.eval(() => document.querySelector('.has-choices .yk-dlg-choice').click());
       else await t.press('Enter');
     }
-    await t.eval(() => { window.__pt.bot = () => window.__pt.sing(); });
-    await t.step(13);
+    // (Braces: a bot that returns true stops the clock, and sing() does while there is a song.)
+    await t.eval(() => { window.__pt.bot = () => { window.__pt.sing(); }; });
+    // Well into the second line, with something on the board.
+    await until(t, () => Number(document.querySelector('.yk-kara-score').textContent) >= 20);
     await save(t, 'karaoke');
     return t;
   },

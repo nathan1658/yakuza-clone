@@ -208,11 +208,11 @@ export class DiceStall implements Modal {
     this.enter('open');
     this.host.ctx.audio.playSfx(won > 0 ? 'money' : 'ui_cancel');
     if (roll.cheat && won < 0) this.missed++;
-    setText(this.delta, formatMoneyDelta(won));
+    setText(this.delta, won === 0 ? '打和' : formatMoneyDelta(won));
     toggle(this.delta, 'is-loss', won < 0);
     play(this.delta, [{ opacity: 0, transform: 'translate(-50%,30%) scale(1.5)' }, { opacity: 1, transform: 'translate(-50%,0)', offset: 0.18 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: OPEN * 1000 });
     this.cells.forEach((c, i) => toggle(c, 'is-hit', roll.dice.includes(FACES[i]!)));
-    this.speak(won > 0 ? '「手風順喎，老細。」' : this.missed > 1 ? '「又輸？唔關我事喎。」佢隻手好似郁過' : '「殺！」');
+    this.speak(won > 0 ? '「手風順喎，老細。」' : won === 0 ? '「打和！再嚟過。」' : this.missed > 1 ? '「又輸？唔關我事喎。」佢隻手好似郁過' : '「殺！」');
     this.draw(game);
   }
 

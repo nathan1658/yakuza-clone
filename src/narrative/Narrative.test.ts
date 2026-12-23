@@ -3,7 +3,7 @@
  * test/fakeGame.ts). The side quests with games of their own are in
  * sideQuests.test.ts.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CharacterSpawnDef } from '../core/types';
 import { makeGame, quest, talkTo, type Game } from './test/fakeGame';
 
@@ -333,6 +333,23 @@ describe('Narrative (headless playthrough)', () => {
     await sing(70);
     expect(g.ctx.inventory.money).toBe(before + 900);
     expect(g.narrative.getFlag('karaoke_best')).toBe(95);
+  });
+
+  it('山雞 dances behind the singers, not in front of the camera', async () => {
+    const g = makeGame({ chapter: 4 });
+    await g.narrative.startNewGame();
+    const stage: number[] = [];
+    vi.spyOn(g.ctx.ui, 'playKaraoke').mockImplementationOnce(async () => {
+      const at = g.ctx.world.getLocation('percy_karaoke');
+      for (const id of ['npc_chicken', 'npc_singer']) {
+        const p = g.ctx.entities.getCharacter(id)!.position;
+        stage.push((p.x - at.position.x) * Math.sin(at.yaw) + (p.z - at.position.z) * Math.cos(at.yaw));
+      }
+      return { score: 95, perfect: 1, good: 0, miss: 0, maxCombo: 1 };
+    });
+    g.interactable('talk_npc_singer').interact();
+    await g.until(() => stage.length > 0);
+    expect(stage[0]!).toBeLessThan(stage[1]! - 0.3);
   });
 
   it('takes a taxi across the district for a fare', async () => {

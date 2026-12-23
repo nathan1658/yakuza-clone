@@ -138,6 +138,20 @@ The main story is one ordered table of beats, `src/narrative/story/beats.ts`. Ma
 - 「陳導唔夠人」: stand in for a stuntman on a film set.
 - 「魚蛋嬸嘅手勢」: spar with 魚蛋嬸 and learn 洪拳.
 - 「莉莉嘅咪」: karaoke with 莉莉, a rhythm game.
+- 「冰室外賣」: three cups of milk tea across town before they go cold, without running into anybody.
+- 「波子失蹤記」: find the newsstand's cat, walk up slowly, feed him, and he follows you home.
+- 「老公去咗邊」: tail a jumpy husband down to the harbour and see what he does there every night.
+- 「十賭九騙」: 魚蝦蟹 with 骰王明; watch his sleeve and grab his hand, then deal with his two friends.
+- 「影低霓虹」: three pictures of a disappearing city through an old SLR: a sign, a moving tram, a junk.
+- 「海旁擂台」: three bouts in a rope ring on the promenade, the last against 鐵膝阿泰 (Muay Thai).
+
+How a substory is put together (`src/narrative/`):
+- **Scripts** (`scripts/substory*.ts`) hold only words, choices and effects. A conversation's end tag says what follows; `story/sideQuests.ts` maps the tag to a flow.
+- **Flows** (`story/sideQuests.ts`) are one story task each, written with the steps of `story/Run.ts`: `scene`, `talk`, `fight`, `job`. They leave the quest where a reload can pick it up again.
+- **Jobs** (`runtime/Activities.ts`) are what the player does in free roam between the talking: `Delivery`, `Tail`. A job has markers, an `update(dt)` that returns its result, and an `end()` that puts the world back. It only runs in `freeRoam`, so the pause menu stops the clock, and a load ends it.
+- **Scenes** (`cutscene/sideScenes.ts`) are staged with `cutscene/staging.ts`, from where people really stand.
+- **Tables and lenses** (`src/ui/modal/DiceStall.ts`, `PhotoFinder.ts`) return a promise with the result, like the karaoke game. Their rules are pure functions in `src/ui/logic/`.
+- `test/fakeGame.ts` is a headless game for testing all of it, with the real street plan.
 
 **Anywhere in 東星 territory:** random street encounters, with a cooldown. **Taxis** (的士) jump between districts.
 
@@ -154,6 +168,7 @@ The main story is one ordered table of beats, `src/narrative/story/beats.ts`. Ma
 
 Unit tests cover the rules; these play the real game in headless Chromium. Both take over the game loop, so runs don't depend on how fast the machine draws. Playwright has to be resolvable (`NODE_PATH=$(npm root -g)` for a global install) and the dev server running.
 
-- `story.mjs <chapter 1-4> <out> [choice] [--skip] [--hd] [--side=sub_film]`: a bot walks to each trigger, reads every line, fights with real key presses and photographs the lot. `--side` plays a substory instead. It fails when the story stops moving or the page logs an error.
+- `story.mjs <chapter 1-4> <out> [choice] [--skip] [--hd] [--side=sub_film]`: a bot walks to each trigger, reads every line, fights with real key presses and photographs the lot. `--side` plays a substory instead; all eleven work. It fails when the story stops moving or the page logs an error.
+- `jobs.mjs`: how that bot finds its way on foot, stalks a cat, tails a man, watches a dealer's hands and frames a picture.
 - `harness.mjs`: `launch()` and `open(browser, query)` for one-off scripts (`step`, `press`, `eval`, `shot`).
 - `screenshots.mjs`: remakes `docs/screenshots/`.

@@ -4,6 +4,7 @@
  */
 import { Vector3 } from 'three';
 import type { DiceResult, DiceTable, ICharacter, KaraokeResult, PhotoAim, PhotoResult, PhotoSubject } from '../../core/types';
+import { friendOf } from '../runtime/Companion';
 import { anchor, approach, relative, yawTo } from '../runtime/place';
 import { CAT_HOME, CAT_LINES } from '../scripts/cat';
 import { RAIN_SONG } from '../scripts/karaoke';
@@ -90,6 +91,12 @@ export async function duet(k: Kit): Promise<KaraokeResult> {
     k.anim(singer, 'sing');
   }
   k.anim(k.player, 'sing');
+  // Left where he stopped he fills the camera: he is the backing dancer instead.
+  const friend = friendOf(k.rt);
+  if (friend) {
+    k.place(friend, relative(k.ctx, 'percy_karaoke', -0.75, 0.5), a.yaw);
+    k.anim(friend, 'dance');
+  }
   let singing = true;
   void drift(k, singer ?? k.player, () => singing);
   await k.fade(false, 0.4);
