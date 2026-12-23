@@ -1,7 +1,9 @@
-/** Quest definitions: one main quest per chapter plus the two substories. */
+/** Quest definitions: one main quest per chapter plus the substories. */
 import type { QuestKind } from '../../core/types';
 
-export type QuestId = 'main_ch1' | 'main_ch2' | 'main_ch3' | 'sub_debt' | 'sub_pager';
+export type QuestId =
+  | 'main_ch1' | 'main_ch2' | 'main_ch3' | 'main_ch4'
+  | 'sub_debt' | 'sub_pager' | 'sub_film' | 'sub_hunggar' | 'sub_karaoke';
 
 export interface QuestStage {
   id: string;
@@ -41,14 +43,29 @@ export const QUESTS: readonly QuestDef[] = [
       { id: 'find_shrimp', objectiveZh: '去避風塘搵蝦叔' },
       { id: 'promenade', objectiveZh: '沿住海旁行去碼頭' },
       { id: 'pier', objectiveZh: '去碼頭同蝦叔傾吓' },
+      { id: 'lesson', objectiveZh: '接蝦叔幾招詠春' },
     ],
   },
   {
     id: 'main_ch3',
     kind: 'main',
-    titleZh: '第三章 崇光對決',
-    titleEn: 'Chapter 3 · Showdown at Sogo',
-    descriptionZh: '烏鴉今晚喺崇光門口伏擊大佬B。浩南要趕喺佢哋動手之前殺到去。',
+    titleZh: '第三章 內鬼',
+    titleEn: 'Chapter 3 · The Mole',
+    descriptionZh: '笑面虎一早知道浩南會去避風塘。洪興入面，有人通水畀東星。而山雞，由頭先開始就冇再覆機。',
+    stages: [
+      { id: 'chicken_page', objectiveZh: '返波斯富街北搵山雞' },
+      { id: 'rescue', objectiveZh: '去後巷救山雞' },
+      { id: 'tiger', objectiveZh: '去波斯富街北截住笑面虎' },
+      { id: 'fai', objectiveZh: '去避風塘海旁搵鬼仔輝' },
+      { id: 'truth', objectiveZh: '問清楚鬼仔輝' },
+    ],
+  },
+  {
+    id: 'main_ch4',
+    kind: 'main',
+    titleZh: '第四章 崇光對決',
+    titleEn: 'Chapter 4 · Showdown at Sogo',
+    descriptionZh: '烏鴉今晚喺崇光門口伏擊大佬B。今次山雞一齊去，兩兄弟要趕喺佢哋動手之前殺到。',
     stages: [
       { id: 'to_sogo', objectiveZh: '去崇光救大佬B' },
       { id: 'plaza', objectiveZh: '入崇光廣場搵烏鴉' },
@@ -78,6 +95,39 @@ export const QUESTS: readonly QuestDef[] = [
       { id: 'find', objectiveZh: '喺附近搵返阿芝部BB機' },
       { id: 'owner', objectiveZh: '搵返BB機嘅主人' },
       { id: 'return', objectiveZh: '將BB機還畀阿芝' },
+    ],
+  },
+  {
+    id: 'sub_film',
+    kind: 'substory',
+    titleZh: '陳導唔夠人',
+    titleEn: 'Action!',
+    descriptionZh: '軒尼詩道側邊條巷有人開戲。武師食錯嘢集體肚痛，陳導仲有一場打戲未拍，天光之前就要交租還機。',
+    stages: [
+      { id: 'meet', objectiveZh: '去軒尼詩道側巷搵陳導' },
+      { id: 'shoot', objectiveZh: '幫陳導拍完場打戲' },
+    ],
+  },
+  {
+    id: 'sub_hunggar',
+    kind: 'substory',
+    titleZh: '魚蛋嬸嘅手勢',
+    titleEn: "Auntie's Iron Palm",
+    descriptionZh: '蝦叔話，波斯富街有個人嘅手比佢仲硬。佢日日喺度攪魚蛋，攪咗三十年。',
+    stages: [
+      { id: 'meet', objectiveZh: '去咖喱魚蛋檔搵魚蛋嬸' },
+      { id: 'spar', objectiveZh: '接魚蛋嬸幾招洪拳' },
+    ],
+  },
+  {
+    id: 'sub_karaoke',
+    kind: 'substory',
+    titleZh: '莉莉嘅咪',
+    titleEn: "Lily's Microphone",
+    descriptionZh: '金曲卡拉OK門口，有個女仔日日唱到聲都沙，但係冇人停低聽。老闆話今晚再冇人客，就唔使返工。',
+    stages: [
+      { id: 'meet', objectiveZh: '去金曲卡拉OK門口睇吓' },
+      { id: 'sing', objectiveZh: '同莉莉唱一首（60分以上）' },
     ],
   },
 ];

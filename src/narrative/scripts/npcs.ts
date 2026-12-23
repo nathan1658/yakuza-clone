@@ -22,6 +22,10 @@ export interface NpcPlacement {
   until?: BeatId;
   /** Only while this story flag is truthy. */
   flag?: string;
+  /** Not while this one is (he stepped out for a fight). */
+  unless?: string;
+  /** What he does there (default: the NPC's own idle clip). */
+  idle?: AnimClip;
 }
 
 export interface NpcDef {
@@ -65,6 +69,16 @@ export const BROTHER_APPEARANCE: CharacterAppearance = {
   accessories: ['goldChain'],
 };
 
+/** 大佬B: only walks into the last scene; everyone has talked about him all night. */
+export const DAI_LO_B: NpcDef = {
+  id: 'npc_dai_lo_b',
+  name: '大佬B',
+  role: 'npc',
+  faction: 'hungHing',
+  appearance: 'daiLoB',
+  placements: [],
+};
+
 const SIDE_STEP: ReadonlyArray<readonly [number, number]> = [[-2.5, 0], [2.5, 0], [0, 2.5], [0, -2.5], [0, 0]];
 
 /** 山雞: in the world most of the story, and walked into two cutscenes. */
@@ -77,20 +91,43 @@ export const CHICKEN: NpcDef = {
   idleClip: 'lean',
   placements: [
     { at: 'percy_informant', until: 'ch2_go_typhoon' },
-    { at: 'percy_north', from: 'ch2_go_typhoon', until: 'ch3_crossing' },
+    { at: 'percy_north', from: 'ch2_go_typhoon', until: 'ch3_page' },
+    // Tied up at the back of the alley; then on the phone; then at 浩南's side (see runtime/Companion.ts).
+    { at: 'percy_alley', offsets: [[-4.5, -3], [-4, 2], [-3, 0], [0, 0]], from: 'ch3_rescue', until: 'ch3_tiger', idle: 'cower' },
+    { at: 'percy_payphone', from: 'ch3_tiger', until: 'ch4_crossing', idle: 'phone' },
+    { at: 'typhoon_promenade', from: 'ch4_crossing', until: 'ch4_boss', idle: 'idle' },
+    { at: 'sogo_crossing', offsets: [[-3, 4], [3, 4], [0, 0]], from: 'ch4_boss', until: 'postgame', idle: 'crossArms' },
     { at: 'percy_informant', from: 'postgame' },
+  ],
+};
+
+/** 鬼仔輝: the best-dressed brother in the crew, always just off the phone. */
+const FAI: NpcDef = {
+  id: 'npc_fai',
+  name: '鬼仔輝',
+  role: 'npc',
+  faction: 'hungHing',
+  appearance: 'fai',
+  idleClip: 'smoke',
+  placements: [
+    { at: 'percy_informant', offsets: [[-1.2, -2.4], [1.4, -2.4], [-1.6, 2]], until: 'ch2_go_typhoon' },
+    { at: 'percy_north', offsets: [[2.4, 0.8], [-2.4, 0.8], [0, 2.4]], from: 'ch2_go_typhoon', until: 'ch3_rescue', idle: 'phone' },
+    // Spared: he turns up once more before 烏鴉, then waits for a boat.
+    { at: 'sogo_payphone', offsets: [[2.2, 0], [-2.2, 0], [0, -2]], from: 'ch4_boss', until: 'postgame', flag: 'fai_spared' },
+    { at: 'typhoon_pier', offsets: [[0.8, 9], [0, 7], [1.5, 5]], from: 'postgame', flag: 'fai_spared' },
   ],
 };
 
 export const NPCS: readonly NpcDef[] = [
   CHICKEN,
+  FAI,
   {
     id: 'npc_shrimp',
     name: '蝦叔',
     role: 'npc',
     appearance: 'fishermanUncle',
     idleClip: 'smoke',
-    placements: [{ at: 'typhoon_pier', from: 'ch2_go_typhoon' }],
+    placements: [{ at: 'typhoon_pier', from: 'ch2_go_typhoon', until: 'ch2_lesson' }, { at: 'typhoon_pier', from: 'ch3_page' }],
   },
   {
     id: 'npc_auntie',
@@ -98,7 +135,7 @@ export const NPCS: readonly NpcDef[] = [
     role: 'vendor',
     appearance: 'vendorAuntie',
     idleClip: 'vendorIdle',
-    placements: [{ at: 'percy_curry_fishball' }],
+    placements: [{ at: 'percy_curry_fishball', unless: 'auntie_out' }],
   },
   {
     id: 'npc_ctt_boss',
@@ -146,6 +183,25 @@ export const NPCS: readonly NpcDef[] = [
       },
     ],
   },
+  {
+    id: 'npc_director',
+    name: '陳導',
+    role: 'npc',
+    appearance: 'director',
+    idleClip: 'talkAngry',
+    placements: [
+      { at: 'hennessy_film', flag: 'film_done', idle: 'crossArms' },
+      { at: 'hennessy_film', flag: 'substories_unlocked' },
+    ],
+  },
+  {
+    id: 'npc_singer',
+    name: '莉莉',
+    role: 'npc',
+    appearance: 'singer',
+    idleClip: 'sing',
+    placements: [{ at: 'percy_karaoke', flag: 'ch2_done' }],
+  },
 ];
 
 /** The 洪興 brother who only exists in the ending cutscene. */
@@ -159,18 +215,21 @@ export const BROTHER: NpcDef = {
 };
 
 /** Characters that only exist inside cutscenes (spawned and removed by the scene). */
-export const CUTSCENE_ONLY_IDS: readonly string[] = [BROTHER.id];
+export const CUTSCENE_ONLY_IDS: readonly string[] = [BROTHER.id, DAI_LO_B.id];
 
-export function npcDef(id: string): NpcDef | undefined {
-  return NPCS.find((n) => n.id === id);
+export function npcDef(id: string): NpcDef {
+  const def = NPCS.find((n) => n.id === id);
+  if (!def) throw new Error(`unknown NPC ${id}`);
+  return def;
 }
 
 /** Where `def` stands at `beat`, or null when absent. */
 export function placementFor(def: NpcDef, beat: BeatId, getFlag: (key: string) => FlagValue | undefined): NpcPlacement | null {
-  return def.placements.find((p) => beatInRange(beat, p.from, p.until) && (!p.flag || Boolean(getFlag(p.flag)))) ?? null;
+  return def.placements.find((p) =>
+    beatInRange(beat, p.from, p.until) && (!p.flag || Boolean(getFlag(p.flag))) && !(p.unless && getFlag(p.unless))) ?? null;
 }
 
-export function spawnDefOf(def: NpcDef, position: Vector3, yaw: number): CharacterSpawnDef & { id: string } {
+export function spawnDefOf(def: NpcDef, position: Vector3, yaw: number, idle = def.idleClip ?? 'idle'): CharacterSpawnDef & { id: string } {
   return {
     id: def.id,
     name: def.name,
@@ -179,6 +238,6 @@ export function spawnDefOf(def: NpcDef, position: Vector3, yaw: number): Charact
     appearance: def.appearance,
     position,
     yaw,
-    idleClip: def.idleClip ?? 'idle',
+    idleClip: idle,
   };
 }

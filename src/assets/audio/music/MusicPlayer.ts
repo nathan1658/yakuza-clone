@@ -23,6 +23,11 @@ export class MusicPlayer {
     private readonly onEnd: (id: TrackId) => void,
   ) {}
 
+  /** Seconds into the current track, or null when nothing is playing. */
+  get position(): number | null {
+    return this.current?.position ?? null;
+  }
+
   play(id: MusicId, crossfade: number): void {
     const now = this.c.currentTime;
     const keep = this.players.find((s) => s.id === id && !s.done) ?? null;

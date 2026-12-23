@@ -10,6 +10,18 @@ export interface FightLine {
   text: string;
 }
 
+/** Who gets a freeze-frame introduction, and what it says. */
+export const NAME_CARDS = {
+  shrimp: { name: '蝦叔', title: '避風塘 ・ 詠春過江龍', nameEn: 'UNCLE HAR — Wing Chun of the Shelter' },
+  auntie: { name: '魚蛋嬸', title: '波斯富街 ・ 鐵砂掌', nameEn: 'FISHBALL AUNTIE — Iron Palm of Percy Street' },
+  tiger: { name: '笑面虎', title: '東星 ・ 笑住斬人', nameEn: 'SMILING TIGER — Tung Shing Enforcer' },
+  fai: { name: '鬼仔輝', title: '洪興 ・ 內鬼', nameEn: 'GWAI-ZAI FAI — The Mole' },
+  crow: { name: '烏鴉', title: '東星 ・ 瘋狗烏鴉', nameEn: 'CROW — The Mad Dog of Tung Shing' },
+  daiLoB: { name: '大佬B', title: '洪興 ・ 銅鑼灣揸fit人', nameEn: 'BIG B — Boss of Causeway Bay' },
+} as const;
+
+export type CardId = keyof typeof NAME_CARDS;
+
 export type StoryEncounter = Exclude<EncounterId, 'random_street'>;
 
 export const LEAD_INS: Record<StoryEncounter, FightLine> = {
@@ -27,8 +39,8 @@ export const LEAD_INS: Record<StoryEncounter, FightLine> = {
 };
 
 export const AFTER_FIGHT: Partial<Record<StoryEncounter, FightLine>> = {
+  sogo_goons: { speaker: 'chicken', text: '南哥，仲有人嚟！呢度我頂住，你入去搵烏鴉！' },
   typhoon_ambush: { speaker: 'tiger', text: '嘿，打得又點？烏鴉哥今晚要成個銅鑼灣。' },
   substory_debt: { speaker: 'collector', text: '借據喺度，唔好再打喇！' },
-  mole_ambush: { speaker: 'chicken', text: '南哥！啲繩勒到我手都痺晒！' },
-  mole_tiger: { speaker: 'tiger', text: '阿輝……喺海傍……架快艇就嚟開……' },
+  mole_tiger: { speaker: 'tiger', text: '海傍有架快艇等緊佢。你，趕唔切㗎喇。' },
 };

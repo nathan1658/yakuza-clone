@@ -27,7 +27,12 @@ export type FurnitureKind =
   | 'taxi'
   | 'minibus'
   | 'barrier'
-  | 'tramShelter';
+  | 'tramShelter'
+  | 'karaokeFront'
+  | 'karaokeBox'
+  | 'filmCamera'
+  | 'filmLight'
+  | 'filmCrates';
 
 export interface Furniture {
   readonly kind: FurnitureKind;
@@ -61,6 +66,11 @@ export const FURNITURE_SPEC: Record<FurnitureKind, { w: number; d: number; h: nu
   minibus: { w: 2.2, d: 7, h: 2.6 },
   barrier: { w: 1, d: 0.3, h: 1 },
   tramShelter: { w: 5, d: 0.2, h: 2.5 },
+  karaokeFront: { w: 4.6, d: 0.3, h: 3.2 },
+  karaokeBox: { w: 0.9, d: 0.6, h: 1.6 },
+  filmCamera: { w: 0.9, d: 0.9, h: 1.7, round: true },
+  filmLight: { w: 0.7, d: 0.7, h: 2.6, round: true },
+  filmCrates: { w: 1.4, d: 0.8, h: 1 },
 };
 
 const HALF_PI = Math.PI / 2;
@@ -100,6 +110,7 @@ function hennessy(): Furniture[] {
   for (const x of [-135, -95, -50, 30, 130]) out.push(item('bin', x, 23.55));
   for (const x of [-110, -52, 36, 128]) out.push(item('hydrant', x, HENNESSY.northKerb - 0.75));
   out.push(item('newsstand', -30, 1.0, 0));
+  out.push(item('taxi', -20.5, 6.05, HALF_PI, undefined, undefined, 1));
   out.push(item('payphone', 20, 23.4, Math.PI));
   out.push(item('payphone', 56, 23.4, Math.PI));
   out.push(item('hawkerCart', -118, 22.8, Math.PI));
@@ -131,6 +142,9 @@ function percy(): Furniture[] {
   out.push(item('minibus', -66.9, -80.5, Math.PI, undefined, undefined, 0));
   out.push(item('taxi', -61.1, -69.75, Math.PI, undefined, undefined, 2));
   out.push(item('taxi', -61.1, -109.75, Math.PI, undefined, undefined, 3));
+  // 金曲卡拉OK: the neon doorway, and the machine they put out on the pavement to pull people in.
+  out.push(item('karaokeFront', -71.85, -70, HALF_PI));
+  out.push(item('karaokeBox', -71.2, -72, HALF_PI));
   for (const z of [-20, -66, -92, -122]) out.push(item('bin', -71.6, z - 0.5));
   return out;
 }
@@ -157,6 +171,11 @@ function lanes(): Furniture[] {
     item('lamp', 76.6, -12, HALF_PI),
     item('lamp', 87.4, -30, -HALF_PI),
     item('taxi', 84, -20, Math.PI, undefined, undefined, 4),
+    // 陳導's second unit has taken over the lane off Hennessy Road.
+    item('filmCamera', 14.4, 33.4, -0.25),
+    item('filmLight', 8.7, 35.5, 0.6),
+    item('filmLight', 15.3, 50, Math.PI + 0.4),
+    item('filmCrates', 15, 29.6, 0.2),
   ];
 }
 
@@ -171,6 +190,7 @@ function typhoon(): Furniture[] {
   out.push(item('tableSet', -94, -157));
   out.push(item('stall', -99, -151, Math.PI, 5, 2, 6));
   out.push(item('payphone', -80, -150.6, Math.PI));
+  out.push(item('taxi', -72, -153, HALF_PI, undefined, undefined, 0));
   out.push(item('bin', -70, -150.45));
   out.push(item('bin', -20, -150.45));
   // Floating crab restaurant deck.

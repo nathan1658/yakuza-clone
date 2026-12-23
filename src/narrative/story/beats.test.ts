@@ -24,7 +24,7 @@ describe('beat table', () => {
       const stages = questDef(b.quest.id).stages.map((s) => s.id);
       expect(stages, b.id).toContain(b.quest.stage);
     }
-    for (const q of ['main_ch1', 'main_ch2', 'main_ch3'] as const) {
+    for (const q of ['main_ch1', 'main_ch2', 'main_ch3', 'main_ch4'] as const) {
       const used = BEATS.filter((b) => b.quest?.id === q).map((b) => b.quest?.stage);
       expect(used).toEqual(questDef(q).stages.map((s) => s.id));
     }
@@ -37,9 +37,7 @@ describe('beat table', () => {
   it('talk triggers point at NPCs present during that beat', () => {
     for (const b of BEATS) {
       if (b.trigger.kind !== 'talk') continue;
-      const def = npcDef(b.trigger.npc);
-      expect(def, b.id).toBeDefined();
-      if (def) expect(placementFor(def, b.id, noFlags), b.id).not.toBeNull();
+      expect(placementFor(npcDef(b.trigger.npc), b.id, noFlags), b.id).not.toBeNull();
     }
   });
 
@@ -63,17 +61,23 @@ describe('npc placements', () => {
 
   it('山雞 moves with the story', () => {
     const chicken = npcDef('npc_chicken');
-    if (!chicken) throw new Error('npc_chicken missing');
     const at = (beat: BeatId) => placementFor(chicken, beat, noFlags)?.at ?? null;
     expect(at('ch1_meet_chicken')).toBe('percy_informant');
     expect(at('ch2_ambush')).toBe('percy_north');
-    expect(at('ch3_boss')).toBeNull();
+    expect(at('ch3_page')).toBeNull();
+    expect(at('ch3_rescue')).toBe('percy_alley');
+    expect(at('ch3_fai')).toBe('percy_payphone');
+    expect(at('ch4_boss')).toBe('sogo_crossing');
     expect(at('postgame')).toBe('percy_informant');
+  });
+
+  it('蝦叔 and 魚蛋嬸 are not in two places while they fight', () => {
+    expect(placementFor(npcDef('npc_shrimp'), 'ch2_lesson', noFlags)).toBeNull();
+    expect(placementFor(npcDef('npc_auntie'), 'ch3_page', (k) => k === 'auntie_out')).toBeNull();
   });
 
   it('substory NPCs appear only once substories unlock', () => {
     const debtor = npcDef('npc_debtor');
-    if (!debtor) throw new Error('npc_debtor missing');
     expect(placementFor(debtor, 'ch2_ambush', noFlags)).toBeNull();
     expect(placementFor(debtor, 'ch2_ambush', (k) => k === 'substories_unlocked')).not.toBeNull();
   });

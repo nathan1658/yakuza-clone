@@ -8,6 +8,8 @@ export interface EnemySpec {
   archetype: ArchetypeId;
   hp: number;
   weapon?: WeaponKind;
+  /** Name over his head, if he isn't who his archetype says (default: the archetype's). */
+  name?: string;
 }
 
 export interface RandomSpec {
@@ -42,6 +44,7 @@ export interface EncounterDef {
 const goon = (hp: number, weapon?: WeaponKind): EnemySpec => ({ archetype: 'goon', hp, weapon });
 const knifer = (hp: number): EnemySpec => ({ archetype: 'knifer', hp });
 const bruiser = (hp: number): EnemySpec => ({ archetype: 'bruiser', hp });
+const stuntman = (spec: EnemySpec): EnemySpec => ({ ...spec, name: '武師' });
 
 export const ENCOUNTERS: Readonly<Record<EncounterId, EncounterDef>> = {
   prologue_alley: {
@@ -90,7 +93,7 @@ export const ENCOUNTERS: Readonly<Record<EncounterId, EncounterDef>> = {
     waves: [[goon(80), knifer(80), goon(80)], [bruiser(260), knifer(90)]],
     reward: 900,
     isBoss: false,
-    toast: '後巷救人：東星刀手 ×3',
+    toast: '後巷救人：東星打仔同刀手',
     waveToasts: ['大隻佬嚟喇！佢出招唔會停，睇準先打！'],
     aggression: 1.1,
   },
@@ -118,7 +121,10 @@ export const ENCOUNTERS: Readonly<Record<EncounterId, EncounterDef>> = {
     id: 'substory_film',
     location: null,
     arenaRadius: 12,
-    waves: [[goon(60, 'folding_chair'), goon(60, 'beer_bottle')], [goon(70), goon(70), bruiser(200)]],
+    waves: [
+      [goon(60, 'folding_chair'), goon(60, 'beer_bottle')].map(stuntman),
+      [goon(70), goon(70), bruiser(200)].map(stuntman),
+    ],
     reward: 800,
     isBoss: false,
     toast: '第一場：混戰！',

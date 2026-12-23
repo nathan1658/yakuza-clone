@@ -1,6 +1,7 @@
 import './ui.css';
 import type {
-  DialogueLineView, GameContext, GameEvents, GameSystem, GameTime, InputAction, IUIManager, ShopId, ZoneId,
+  DialogueLineView, GameContext, GameEvents, GameSystem, GameTime, InputAction, IUIManager, KaraokeResult, KaraokeSong,
+  ShopId, ZoneId,
 } from '../core/types';
 import type { Host } from './Host';
 import { ModalStack } from './Modal';
@@ -18,6 +19,7 @@ import { ObjectivePanel } from './hud/ObjectivePanel';
 import { StatusPanel } from './hud/StatusPanel';
 import { TouchControls } from './hud/TouchControls';
 import { DialogueBox } from './modal/DialogueBox';
+import { KaraokeStage } from './modal/KaraokeStage';
 import { PauseMenu, type PauseTab } from './modal/PauseMenu';
 import { QTEPrompt } from './modal/QTEPrompt';
 import { ShopMenu } from './modal/ShopMenu';
@@ -27,7 +29,9 @@ import { Fader } from './overlay/Fader';
 import { HeatActionName } from './overlay/HeatActionName';
 import { Letterbox } from './overlay/Letterbox';
 import { LocationBanner } from './overlay/LocationBanner';
+import { NameCard } from './overlay/NameCard';
 import { QuestBanner } from './overlay/QuestBanner';
+import { SkipHint } from './overlay/SkipHint';
 import { Subtitle } from './overlay/Subtitle';
 import { Toasts, type ToastKind } from './overlay/Toasts';
 import { ControlsOverlay } from './screens/ControlsOverlay';
@@ -61,6 +65,9 @@ interface Parts {
   readonly debug: DebugOverlay;
   readonly dialogue: DialogueBox;
   readonly qte: QTEPrompt;
+  readonly karaoke: KaraokeStage;
+  readonly nameCard: NameCard;
+  readonly skip: SkipHint;
   readonly shop: ShopMenu;
   readonly controls: ControlsOverlay;
   readonly pause: PauseMenu;
@@ -119,6 +126,7 @@ export class UIManager implements IUIManager, GameSystem, Host {
     const dt = time.realDt;
     this.clock.tick(dt);
     this.modals.update(dt, input);
+    p.skip.update(dt, input, this.modals.has(p.karaoke) || !state.is('cutscene'));
     if (this.modals.empty && state.is('freeRoam', 'combat')) this.menuHotkeys(p);
     if (debug.enabled && take(input, 'debug')) p.debug.toggle();
     this.hudOn = this.hudAllowed && state.is('freeRoam', 'combat');
@@ -193,6 +201,18 @@ export class UIManager implements IUIManager, GameSystem, Host {
 
   runQTE(keys: InputAction[], windowSec: number): Promise<boolean> {
     return this.p.qte.start(keys, windowSec);
+  }
+
+  playKaraoke(song: KaraokeSong): Promise<KaraokeResult> {
+    return this.p.karaoke.start(song);
+  }
+
+  showNameCard(name: string, title: string, nameEn: string, durationSec?: number): Promise<void> {
+    return this.p.nameCard.show(name, title, nameEn, durationSec);
+  }
+
+  setSkip(onSkip: (() => void) | null): void {
+    this.p.skip.set(onSkip);
   }
 
   openShop(shop: ShopId): Promise<void> {
@@ -272,6 +292,9 @@ export class UIManager implements IUIManager, GameSystem, Host {
       dialogue: new DialogueBox(this, root),
       subtitle: new Subtitle(root, clock),
       chapter: new ChapterCard(root, clock),
+      nameCard: new NameCard(root, clock),
+      skip: new SkipHint(root),
+      karaoke: new KaraokeStage(this, root),
       qte: new QTEPrompt(this, root),
       shop: new ShopMenu(this, root),
       controls,

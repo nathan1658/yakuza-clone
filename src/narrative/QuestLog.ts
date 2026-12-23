@@ -44,14 +44,14 @@ export class QuestLog {
   }
 
   /** locked → available. */
-  unlock(id: QuestId): void {
-    if (this.data[id].status === 'locked') this.set(id, 'available', this.data[id].stage);
+  unlock(id: QuestId, silent = false): void {
+    if (this.data[id].status === 'locked') this.set(id, 'available', this.data[id].stage, silent);
   }
 
   /** Make the quest active (at `stage`, default: its current stage). Completed quests stay completed. */
-  start(id: QuestId, stage?: string): void {
+  start(id: QuestId, stage?: string, silent = false): void {
     if (this.data[id].status === 'completed') return;
-    this.set(id, 'active', stage ?? this.data[id].stage);
+    this.set(id, 'active', stage ?? this.data[id].stage, silent);
   }
 
   /** Move an active (or not yet started) quest to `stage`. */
@@ -59,10 +59,10 @@ export class QuestLog {
     this.start(id, stage);
   }
 
-  complete(id: QuestId): void {
+  complete(id: QuestId, silent = false): void {
     if (this.data[id].status === 'completed') return;
-    this.set(id, 'completed', this.data[id].stage);
-    this.onChange({ type: 'completed', id, kind: questDef(id).kind });
+    this.set(id, 'completed', this.data[id].stage, silent);
+    if (!silent) this.onChange({ type: 'completed', id, kind: questDef(id).kind });
   }
 
   objective(id: QuestId): string {
@@ -106,7 +106,7 @@ export class QuestLog {
     this.data = next;
   }
 
-  private set(id: QuestId, status: QuestStatus, stage: string): void {
+  private set(id: QuestId, status: QuestStatus, stage: string, silent = false): void {
     const q = this.data[id];
     if (!hasStage(id, stage)) {
       console.warn(`[narrative] quest ${id} has no stage "${stage}"`);
@@ -115,7 +115,7 @@ export class QuestLog {
     if (q.status === status && q.stage === stage) return;
     const from = q.status;
     this.data[id] = { status, stage };
-    this.onChange({ type: 'updated', id, kind: questDef(id).kind, from, status, objectiveZh: this.objective(id) });
+    if (!silent) this.onChange({ type: 'updated', id, kind: questDef(id).kind, from, status, objectiveZh: this.objective(id) });
   }
 }
 

@@ -445,6 +445,86 @@ const MAKERS: Readonly<Record<FurnitureKind, Maker>> = {
     k.box(k.flat, 0x8a6a48, 0, 0.25, 0.44, 0.48, hw * 0.34, 0.14);
     for (const s of SIDES) k.box(k.flat, 0x2c5a44, s * hw * 0.28, 0.25, 0, 0.44, 0.02, 0.12);
   },
+  karaokeFront(k, f) {
+    // Mirror-tiled jambs, a double tube round the arch, posters of the week's hits, stairs going down into pink light.
+    const hw = f.w / 2;
+    k.box(k.gloss, 0x241420, 0, 0, 0, 3.2, hw, 0.08);
+    for (const s of SIDES) {
+      for (let y = 0; y < 10; y++) k.box(k.gloss, y % 2 ? 0xb8a0c8 : 0x7a5a8a, s * (hw - 0.18), 0.1, 0.06 + y * 0.31, 0.32 + y * 0.31, 0.13, 0.02);
+      k.box(k.glow, 0xff3c9a, s * 0.98, 0.12, 0.05, 2.5, 0.025, 0.025, 4.2);
+      k.box(k.glow, 0x38e8ff, s * 1.08, 0.12, 0.05, 2.62, 0.02, 0.02, 3.4);
+      k.box(k.glow, 0xf0c8a0, s * 1.55, 0.11, 0.9, 2.1, 0.33, 0.006, 0.9);
+      k.box(k.glow, s < 0 ? 0xc02a5a : 0x2a4ac0, s * 1.55, 0.118, 1.25, 2.02, 0.27, 0.004, 1.1);
+      k.box(k.glow, 0xffe9a0, s * 1.55, 0.122, 0.98, 1.12, 0.27, 0.004, 1.4);
+    }
+    k.box(k.glow, 0xff3c9a, 0, 0.12, 2.48, 2.53, 1.0, 0.025, 4.2);
+    k.box(k.glow, 0x38e8ff, 0, 0.12, 2.6, 2.64, 1.1, 0.02, 3.4);
+    k.box(k.flat, 0x0a0408, 0, 0.085, 0, 2.46, 0.95, 0.01);
+    for (let i = 0; i < 6; i++) k.box(k.glow, 0xc02060, 0, 0.1, 0.05 + i * 0.2, 0.09 + i * 0.2, 0.9 - i * 0.07, 0.006, 1.5 - i * 0.2);
+    k.box(k.glow, 0xffd23c, 0, 0.1, 1.55, 1.75, 0.5, 0.006, 1.6);
+    // A mirror ball over the step.
+    k.ball(0xe0e8ff, 0, 2.86, 0.42, 0.16, 1, k.gloss);
+    for (let i = 0; i < 8; i++) k.box(k.glow, [0xff70b0, 0x70e8ff, 0xffe070][i % 3]!, Math.sin(i * 0.8) * 0.15, 0.42 + Math.cos(i * 0.8) * 0.15, 2.8 + (i % 3) * 0.05, 2.83 + (i % 3) * 0.05, 0.018, 0.018, 3);
+    k.light(0, 2.4, 1.1, 0xff5ca8, 70);
+  },
+  karaokeBox(k, f) {
+    // Laserdisc karaoke machine on castors: TV on top, two speakers, mic on its hook.
+    const [hw, hd] = [f.w / 2, f.d / 2];
+    k.box(k.flat, 0x1c1a20, 0, 0, 0.08, 0.86, hw, hd);
+    for (const s of SIDES) {
+      k.cyl(0x34343a, s * 0.24, hd + 0.006, 0.2, 0.52, 0.001, 6);
+      k.loft(k.flat, 0x08080a, s * 0.22, hd, [[0.18, 0.17, 0.02, 0], [0.54, 0.17, 0.02, 0]]);
+      k.box(k.glow, 0xff3c9a, s * 0.22, hd + 0.02, 0.14, 0.16, 0.17, 0.004, 2.4);
+      for (const sz of SIDES) k.ball(0x101010, s * (hw - 0.07), 0.05, sz * (hd - 0.07), 0.045);
+    }
+    k.box(k.gloss, 0x3a3a42, 0, hd + 0.005, 0.6, 0.8, hw - 0.06, 0.01);
+    for (let i = 0; i < 6; i++) k.box(k.glow, i % 2 ? 0x40ff80 : 0xffb030, -0.3 + i * 0.12, hd + 0.02, 0.68, 0.72, 0.02, 0.004, 3);
+    k.loft(k.flat, 0x26262c, 0, -0.02, [[0.86, 0.36, 0.24, -0.26], [1.5, 0.34, 0.24, -0.16], [1.56, 0.28, 0.18, -0.1]]);
+    k.box(k.glow, 0x3a68ff, 0, 0.225, 0.94, 1.44, 0.29, 0.008, 1.7);
+    k.box(k.glow, 0xffffff, 0, 0.236, 1.0, 1.05, 0.22, 0.004, 1.9);
+    k.box(k.glow, 0xff70b0, -0.07, 0.236, 1.18, 1.34, 0.09, 0.004, 1.5);
+    k.cyl(0x18181a, hw + 0.05, 0.12, 0.7, 0.9, 0.018, 6);
+    k.ball(0xb8bcc4, hw + 0.05, 0.94, 0.12, 0.04, 1.1, k.gloss);
+    k.light(0, 1.3, 0.8, 0x7090ff, 26);
+  },
+  filmCamera(k) {
+    // 35 mm camera on a wooden tripod: twin magazine, matte box, an eyecup worn smooth.
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      const [sx, sz] = [Math.sin(a), Math.cos(a)];
+      for (let j = 0; j < 5; j++) k.box(k.flat, 0x8a6236, sx * (0.38 - j * 0.07), sz * (0.38 - j * 0.07), j * 0.23, 0.24 + j * 0.23, 0.026, 0.026);
+    }
+    k.cyl(0x3a3c40, 0, 0, 1.12, 1.24, 0.1, 10);
+    k.box(k.gloss, 0x24262a, 0, 0, 1.24, 1.56, 0.1, 0.22);
+    for (const z of [-0.13, 0.13]) k.flat.color(0x1a1c20).wheel(k.x(0, z), 1.66, k.z(0, z), 0.14, 0.07, k.f.yaw);
+    k.box(k.flat, 0x101214, 0, 0.34, 1.32, 1.52, 0.13, 0.03);
+    k.box(k.gloss, 0x3a4a6a, 0, 0.29, 1.36, 1.48, 0.06, 0.09);
+    k.box(k.flat, 0x101214, 0.13, -0.22, 1.42, 1.48, 0.03, 0.08);
+    k.box(k.glow, 0xff2020, 0.105, 0.1, 1.5, 1.53, 0.012, 0.012, 5);
+    k.box(k.flat, 0x8a6236, 0.16, -0.36, 1.18, 1.21, 0.014, 0.24);
+  },
+  filmLight(k) {
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + 0.5;
+      for (let j = 0; j < 3; j++) k.box(k.flat, 0x9aa0a4, Math.sin(a) * (0.3 - j * 0.11), Math.cos(a) * (0.3 - j * 0.11), j * 0.17, 0.18 + j * 0.17, 0.014, 0.014);
+    }
+    k.cyl(0x9aa0a4, 0, 0, 0.4, 2.2, 0.022, 6);
+    k.box(k.flat, 0x1a1c1e, 0, 0, 2.05, 2.6, 0.3, 0.12);
+    k.box(k.glow, 0xfff2d8, 0, 0.13, 2.1, 2.55, 0.26, 0.012, 6.5);
+    for (const s of SIDES) k.sheet(k.flat, 0x141618, [[s * 0.3, 2.05, 0.12], [s * 0.5, 2.0, 0.34], [s * 0.5, 2.65, 0.34], [s * 0.3, 2.6, 0.12]]);
+    k.light(0, 2.3, 1.2, 0xfff0d8, 130);
+  },
+  filmCrates(k) {
+    k.box(k.flat, 0x3a3e44, -0.3, 0, 0, 0.5, 0.38, 0.32);
+    k.box(k.gloss, 0xa8acb0, -0.3, 0.325, 0.22, 0.28, 0.1, 0.01);
+    k.box(k.flat, 0x7a5a3a, 0.4, 0.05, 0, 0.42, 0.28, 0.28);
+    k.box(k.flat, 0x3a3e44, -0.2, 0, 0.5, 0.94, 0.32, 0.26);
+    // The clapperboard, chalked for the next take.
+    k.box(k.flat, 0x101214, 0.4, 0.05, 0.42, 0.72, 0.18, 0.012);
+    for (let i = 0; i < 4; i++) k.box(k.flat, i % 2 ? 0x101214 : 0xe8e4d8, 0.27 + i * 0.09, 0.05, 0.73, 0.78, 0.045, 0.014);
+    k.box(k.flat, 0xe8e4d8, 0.4, 0.064, 0.5, 0.52, 0.14, 0.003);
+    k.box(k.flat, 0xe8e4d8, 0.36, 0.064, 0.58, 0.6, 0.1, 0.003);
+  },
 };
 
 function railings(b: Batcher<MatKey>): void {

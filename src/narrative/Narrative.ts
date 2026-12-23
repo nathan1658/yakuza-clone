@@ -11,7 +11,9 @@ import { Clock } from './Clock';
 import { isSceneId } from './cutscene/scenes';
 import type { DialogueGraph, FlagValue } from './dialogue/types';
 import type { QuestChange } from './QuestLog';
+import { Banter } from './runtime/Banter';
 import { Barks } from './runtime/Barks';
+import { Companion, companionOf } from './runtime/Companion';
 import { giveItem, makeEnv, type Rt } from './runtime/Env';
 import { registerHotspots } from './runtime/Hotspots';
 import { Markers } from './runtime/Markers';
@@ -26,7 +28,7 @@ import { CHAPTERS, chapterSkipPlan, type SkipPlan } from './story/chapters';
 import { Director } from './story/Director';
 import { StoryState } from './StoryState';
 
-type Parts = { rt: Rt; npcs: Npcs; markers: Markers; director: Director; barks: Barks };
+type Parts = { rt: Rt; npcs: Npcs; companion: Companion; markers: Markers; director: Director; barks: Barks; banter: Banter };
 
 function isDialogueId(id: string): id is DialogueId {
   return Object.hasOwn(DIALOGUES, id);
@@ -49,21 +51,27 @@ export class Narrative implements INarrative, GameSystem {
     const { ctx } = this;
     const story = new StoryState((c) => this.onQuestChange(c));
     const rt: Rt = { ctx, story, clock: new Clock(), env: makeEnv(ctx, story), session: new Session() };
-    const npcs = new Npcs(rt);
+    const npcs = new Npcs(rt, (id) => companionOf(story.beat, (k) => story.getFlag(k)) === id);
+    const companion = new Companion(rt, npcs);
     const markers = new Markers(rt, npcs);
     const talkState = liveTalkState(rt);
-    const director = new Director(rt, npcs, talkState, () => this.resync());
-    this.parts = { rt, npcs, markers, director, barks: new Barks(rt, npcs) };
+    const director = new Director(rt, npcs, companion, talkState, () => this.resync());
+    const banter = new Banter(rt);
+    this.parts = { rt, npcs, companion, markers, director, barks: new Barks(rt, npcs, () => banter.talking), banter };
     new Tutorial(rt);
     ctx.save.register(story);
     registerTalk(rt, npcs, talkState, (npc) => director.talk(npc));
-    registerHotspots(rt, (task) => void director.run(task));
+    registerHotspots(rt, (task) => void director.run(task), {
+      vendor: (r, id) => director.vendor(r, id),
+      arrived: () => companion.bring(),
+    });
   }
 
   update(time: GameTime): void {
-    const { rt, director, barks } = this.p;
+    const { rt, director, barks, banter } = this.p;
     rt.clock.tick(time.realDt);
     director.update();
+    banter.update();
     barks.update();
   }
 
@@ -84,12 +92,16 @@ export class Narrative implements INarrative, GameSystem {
     const { ctx, story, session } = rt;
     session.bump();
     director.chapterEnv(beatDef(story.beat).chapter, 0);
+    director.regrant();
+    story.setFlag('auntie_out', false);
     ctx.ui.setLetterbox(false);
     ctx.ui.setHudVisible(true);
     ctx.entities.playerInputEnabled = true;
     ctx.cameraRig.stopSequence();
     ctx.ui.hideDialogue();
     this.p.npcs.sync(true);
+    this.p.companion.sync();
+    this.p.companion.bring();
     this.toFreeRoam();
     await director.resume();
   }
@@ -129,6 +141,7 @@ export class Narrative implements INarrative, GameSystem {
   /** Story state changed: NPCs to their places, markers rebuilt. */
   private resync(): void {
     this.p.npcs.sync();
+    this.p.companion.sync();
     this.p.markers.invalidate();
   }
 
@@ -142,11 +155,13 @@ export class Narrative implements INarrative, GameSystem {
 
   /** Player at `at`, the chapter's weather and crowd, NPCs re-placed. */
   private land(chapter: ChapterNo, at: SkipPlan['start']): void {
-    const { rt, director, npcs } = this.p;
+    const { rt, director, npcs, companion } = this.p;
     const a = anchor(rt.ctx, at);
     rt.ctx.entities.player.teleport(a.position, a.yaw);
     director.chapterEnv(chapter, 0);
     npcs.sync(true);
+    companion.sync();
+    companion.bring();
   }
 
   /** Debug ?chapter=N: the story as if chapters 1..N-1 were just played. */
@@ -165,6 +180,8 @@ export class Narrative implements INarrative, GameSystem {
     }
     for (const [id, n] of plan.items) giveItem(ctx, id, n);
     ctx.inventory.addMoney(plan.money);
+    for (const s of plan.styles) ctx.combat.progress.unlockStyle(s);
+    ctx.combat.progress.addExp(plan.exp);
     this.land(plan.chapter, plan.start);
     this.toFreeRoam();
     const meta = CHAPTERS[plan.chapter];

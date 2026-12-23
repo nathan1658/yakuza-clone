@@ -367,7 +367,7 @@ export class EncounterDirector {
     if (entities.getCharacter(id)) entities.despawn(id);
     const c = entities.spawnCharacter({
       id,
-      name: arch.displayName,
+      name: spec.name ?? arch.displayName,
       role: arch.role,
       faction: FACTION,
       appearance: arch.presets[Math.floor(Math.random() * arch.presets.length)],

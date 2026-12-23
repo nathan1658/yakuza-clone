@@ -2,7 +2,7 @@
  * Dialogue data model. Scripts are plain data: a graph of nodes, each node a
  * run of lines, ending in choices, a `next` node, or nothing (terminal).
  */
-import type { AnimClip, ItemId, SfxId } from '../../core/types';
+import type { AnimClip, FightingStyleId, ItemId, SfxId } from '../../core/types';
 import type { QuestId } from '../scripts/quests';
 import type { SpeakerKey } from '../scripts/speakers';
 
@@ -35,7 +35,8 @@ export type Effect =
   | { type: 'takeMoney'; amount: number }
   | { type: 'startQuest'; quest: QuestId }
   | { type: 'advanceQuest'; quest: QuestId; stage: string }
-  | { type: 'completeQuest'; quest: QuestId };
+  | { type: 'completeQuest'; quest: QuestId }
+  | { type: 'learnStyle'; style: FightingStyleId };
 
 export interface Choice {
   text: string;
@@ -76,4 +77,5 @@ export interface DialogueEnv {
   startQuest(quest: QuestId): void;
   advanceQuest(quest: QuestId, stage: string): void;
   completeQuest(quest: QuestId): void;
+  learnStyle(style: FightingStyleId): void;
 }

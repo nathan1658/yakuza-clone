@@ -52,5 +52,6 @@ export function makeEnv(ctx: GameContext, story: StoryState): DialogueEnv {
     startQuest: (q) => story.quests.start(q),
     advanceQuest: (q, stage) => story.quests.advance(q, stage),
     completeQuest: (q) => story.quests.complete(q),
+    learnStyle: (s) => ctx.combat.progress.unlockStyle(s),
   };
 }

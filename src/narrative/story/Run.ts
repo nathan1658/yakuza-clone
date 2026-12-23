@@ -4,7 +4,7 @@
  * new game quietly stops.
  */
 import { playScene } from '../cutscene/Cutscene';
-import { SCENES, type SceneId } from '../cutscene/scenes';
+import { SCENES, type SceneId, type Script } from '../cutscene/scenes';
 import { converse, saveGame } from '../runtime/Converse';
 import type { Rt } from '../runtime/Env';
 import type { Npcs } from '../runtime/Npcs';
@@ -16,6 +16,7 @@ export const AUTOSAVE_TOAST = '自動儲存';
 /** How long the resumed fight's taunt stays up; the fight starts part-way through it. */
 const LEAD_IN_SEC = 3;
 const AFTER_FIGHT_SEC = 4;
+const BODY_SEC = 12;
 
 export class Run {
   constructor(
@@ -27,6 +28,11 @@ export class Run {
   /** `keepState`: stay in 'cutscene' afterwards (a fight or the credits follow). */
   scene(id: SceneId, keepState = false): Promise<boolean> {
     return playScene(this.rt, id, SCENES[id], { keepState, alive: this.alive });
+  }
+
+  /** A scene that isn't in the table (it hands something back to the caller). */
+  perform(id: string, script: Script): Promise<boolean> {
+    return playScene(this.rt, id, script, { alive: this.alive });
   }
 
   /** End tag ('' for none), or null when the dialogue could not start. */
@@ -55,6 +61,15 @@ export class Run {
   afterFight(id: StoryEncounter): void {
     const line = AFTER_FIGHT[id];
     if (line) this.rt.ctx.ui.showSubtitle(line.text, speaker(line.speaker).name, AFTER_FIGHT_SEC);
+  }
+
+  /** A beaten boss stays where he fell until the player has had time to walk off. */
+  clearAway(id: string): void {
+    const { ctx, clock } = this.rt;
+    const body = ctx.entities.getCharacter(id);
+    void clock.wait(BODY_SEC).then(() => {
+      if (body && !body.isAlive() && ctx.entities.getCharacter(id) === body) ctx.entities.despawn(id);
+    });
   }
 
   private async leadIn(id: StoryEncounter): Promise<boolean> {

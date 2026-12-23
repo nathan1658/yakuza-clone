@@ -4,12 +4,18 @@
  * character's live position vector, so they follow without rebuilding.
  */
 import type { QuestMarker } from '../../core/types';
-import { questDef } from '../scripts/quests';
+import { questDef, type QuestId } from '../scripts/quests';
 import { beatDef } from '../story/beats';
 import type { Rt } from './Env';
 import type { Npcs } from './Npcs';
 
 const PAYPHONE_LABEL = '公眾電話';
+const TAXI_LABEL = '的士站';
+
+/** Substories that never leave their giver. */
+const GIVERS: ReadonlyArray<readonly [QuestId, string]> = [
+  ['sub_debt', 'npc_debtor'], ['sub_film', 'npc_director'], ['sub_hunggar', 'npc_auntie'], ['sub_karaoke', 'npc_singer'],
+];
 
 export class Markers {
   private cache: QuestMarker[] | null = null;
@@ -48,8 +54,10 @@ export class Markers {
 
   private substories(out: QuestMarker[]): void {
     const { quests } = this.rt.story;
-    const debt = quests.status('sub_debt');
-    if (debt === 'available' || debt === 'active') this.npcMarker(out, 'npc_debtor', questDef('sub_debt').titleZh);
+    for (const [id, npc] of GIVERS) {
+      const status = quests.status(id);
+      if (status === 'available' || status === 'active') this.npcMarker(out, npc, questDef(id).titleZh);
+    }
     const pager = quests.status('sub_pager');
     const label = questDef('sub_pager').titleZh;
     if (pager === 'available' || (pager === 'active' && quests.stage('sub_pager') !== 'find')) this.npcMarker(out, 'npc_pager_owner', label);
@@ -71,6 +79,7 @@ export class Markers {
     for (const hs of ctx.world.getHotspots()) {
       if (hs.kind === 'vendor' && hs.shopId) out.push({ id: hs.id, kind: 'shop', position: hs.position, label: ctx.inventory.getShop(hs.shopId).nameZh });
       if (hs.kind === 'payphone') out.push({ id: hs.id, kind: 'save', position: hs.position, label: PAYPHONE_LABEL });
+      if (hs.kind === 'taxi') out.push({ id: hs.id, kind: 'taxi', position: hs.position, label: TAXI_LABEL });
     }
   }
 }

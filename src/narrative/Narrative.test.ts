@@ -99,7 +99,8 @@ const LOCS: Record<string, [number, number, number]> = {
   sogo_payphone: [56, 21.9, 0], sogo_dai_pai_dong: [68, 42, Math.PI / 2], typhoon_entry: [-63, -152, Math.PI],
   typhoon_promenade: [-45, -163, Math.PI], typhoon_pier: [-31, -188, -Math.PI / 2],
   typhoon_payphone: [-80, -152.1, 0], typhoon_crab_boat: [20, -191.3, 0], substory_pager: [-40, 22.6, 0],
-  substory_debt: [-118, 20.4, 0],
+  substory_debt: [-118, 20.4, 0], typhoon_lesson: [-30, -166, -Math.PI / 2],
+  percy_karaoke: [-70.6, -68.5, Math.PI / 2], hennessy_film: [10.4, 31, Math.PI],
 };
 
 function loc(id: string): { position: Vector3; yaw: number } {
@@ -117,6 +118,8 @@ const HOTSPOTS = [
   hotspot('hs_crab_boat', 'vendor', 20, -187.8, 'shop_crab_boat'),
   hotspot('hs_payphone_percy', 'payphone', -57.7, -46),
   hotspot('hs_lost_pager', 'pickup', -40, 22.6),
+  hotspot('hs_taxi_percy', 'taxi', -59.4, -67.4),
+  hotspot('hs_taxi_hennessy', 'taxi', -20.5, 3.8),
 ];
 
 const ENEMIES: Record<EncounterId, Array<[string, string]>> = {
@@ -149,6 +152,13 @@ function makeGame(debug: { chapter?: number; skipIntro?: boolean } = {}) {
   const titles: string[] = [];
   const saves: string[] = [];
   const items = new Map<string, number>();
+  const cards: string[] = [];
+  const styles = new Set<string>();
+  let skip: (() => void) | null = null;
+  let songScore = 70;
+  let choose: ((view: DialogueLineView) => number) | null = null;
+  /** Lines wait for the test to move on instead of being answered at once. */
+  let holdLines = false;
   let money = 500;
   let stored: string | null = null;
 
@@ -170,6 +180,7 @@ function makeGame(debug: { chapter?: number; skipIntro?: boolean } = {}) {
       },
       moveTo: async (p: Vector3) => void c.position.copy(p),
       playAnim: () => undefined,
+      setDesiredVelocity: () => undefined,
       setVisible: () => undefined,
     };
     const fake = c as unknown as FakeChar;
@@ -201,6 +212,10 @@ function makeGame(debug: { chapter?: number; skipIntro?: boolean } = {}) {
     randomEnabled: false,
     autoWin: false,
     active: null as EncounterId | null,
+    ally: null as ICharacter | null,
+    allies: [] as string[],
+    progress: { exp: 0, addExp: (n: number) => void (combat.progress.exp += n), unlockStyle: (s: string) => void styles.add(s) },
+    setAlly: (c: ICharacter | null) => void (combat.ally = c),
     resolve: null as ((r: { encounterId: EncounterId; victory: boolean; moneyEarned: number }) => void) | null,
     prepareEncounter: (id: EncounterId) =>
       ENEMIES[id].map(([cid, name], i) =>
@@ -212,6 +227,7 @@ function makeGame(debug: { chapter?: number; skipIntro?: boolean } = {}) {
       combat.prepareEncounter(id);
       combat.active = id;
       combat.started.push(id);
+      if (combat.ally) combat.allies.push(`${id}:${combat.ally.id}`);
       state.transition('combat');
       bus.emit('combat:start', { encounterId: id, enemyIds: [], isBoss: id === 'sogo_boss' });
     },
@@ -225,7 +241,7 @@ function makeGame(debug: { chapter?: number; skipIntro?: boolean } = {}) {
       const id = combat.active;
       if (!id || !combat.resolve) throw new Error('no fight to finish');
       for (const [cid] of ENEMIES[id]) {
-        if (cid === 'boss_crow') chars.get(cid)?.ko();
+        if (cid.startsWith('boss_')) chars.get(cid)?.ko();
         else if (victory) entities.despawn(cid);
       }
       state.transition(victory ? 'freeRoam' : 'gameOver');
@@ -298,8 +314,8 @@ function makeGame(debug: { chapter?: number; skipIntro?: boolean } = {}) {
     ui: {
       presentLine: (view: DialogueLineView) => {
         lines.push(view);
-        const pick = view.choices ? view.choices.findIndex((c) => !c.disabled) : 0;
-        return Promise.resolve(pick);
+        if (!view.choices) return holdLines ? new Promise<number>(() => undefined) : Promise.resolve(-1);
+        return Promise.resolve(choose?.(view) ?? view.choices.findIndex((c) => !c.disabled));
       },
       hideDialogue: () => undefined,
       showSubtitle: (text: string) => void lines.push({ speaker: '', text }),
@@ -308,6 +324,13 @@ function makeGame(debug: { chapter?: number; skipIntro?: boolean } = {}) {
         titles.push(chapter);
         return done;
       },
+      showNameCard: (name: string) => {
+        cards.push(name);
+        return done;
+      },
+      setSkip: (fn: (() => void) | null) => void (skip = fn),
+      playKaraoke: () => Promise.resolve({ score: songScore, maxCombo: 10, perfect: 10, good: 4, miss: 2 }),
+      showLocationBanner: () => undefined,
       showCredits: () => done,
       openShop: () => done,
       setLetterbox: () => undefined,
@@ -330,7 +353,11 @@ function makeGame(debug: { chapter?: number; skipIntro?: boolean } = {}) {
   };
 
   return {
-    ctx, bus, state, narrative, player, combat, toasts, lines, sfx, titles, saves, items, entities,
+    ctx, bus, state, narrative, player, combat, toasts, lines, sfx, titles, saves, items, entities, cards, styles,
+    skip: () => skip?.(),
+    holdLines: (on: boolean) => void (holdLines = on),
+    songScore: (n: number) => void (songScore = n),
+    choose: (fn: (view: DialogueLineView) => number) => void (choose = fn),
     beat: () => (saveables.get('narrative')?.serialize() as { beat: string }).beat,
     pendingFight: () => (saveables.get('narrative')?.serialize() as { pendingFight: string | null }).pendingFight,
     interactable: (id: string) => {
@@ -463,7 +490,8 @@ describe('Narrative (headless playthrough)', () => {
   it('skips to a chapter silently', async () => {
     const g = makeGame({ chapter: 3 });
     await g.narrative.startNewGame();
-    expect(g.beat()).toBe('ch3_crossing');
+    expect(g.beat()).toBe('ch3_page');
+    expect(g.styles.has('wingChun')).toBe(true);
     expect(quest(g, 'main_ch2')).toBe('completed');
     expect(quest(g, 'main_ch3')).toBe('active');
     expect(g.bus.payloads('quest:completed')).toHaveLength(0);
@@ -534,6 +562,23 @@ describe('Narrative (headless playthrough)', () => {
     expect(g.lines.map((l) => l.text)).toEqual(['咖喱魚蛋，新鮮滾起！', '落咁大雨，的士都截唔到。']);
   });
 
+  /** From the start of chapter 3 to standing over 鬼仔輝. */
+  async function chapter3(g: Game): Promise<void> {
+    for (const [at, next] of [
+      ['percy_north', 'ch3_rescue'], ['percy_alley', 'ch3_tiger'], ['percy_north', 'ch3_fai'], ['typhoon_promenade', 'ch4_crossing'],
+    ] as const) {
+      g.goTo(at);
+      await g.until(() => g.beat() === next && g.state.is('freeRoam'));
+    }
+  }
+
+  async function chapter4(g: Game): Promise<void> {
+    g.goTo('sogo_crossing');
+    await g.until(() => g.beat() === 'ch4_boss' && g.state.is('freeRoam'));
+    g.goTo('sogo_plaza_entry');
+    await g.until(() => g.beat() === 'postgame' && g.state.is('freeRoam'));
+  }
+
   it('plays the whole main story through the credits', async () => {
     const g = makeGame({ skipIntro: true });
     g.combat.autoWin = true;
@@ -544,16 +589,165 @@ describe('Narrative (headless playthrough)', () => {
     g.goTo('typhoon_promenade');
     await g.until(() => g.beat() === 'ch2_shrimp' && g.state.is('freeRoam'));
     await talkTo(g, 'npc_shrimp');
-    await g.until(() => g.beat() === 'ch3_crossing' && g.state.is('freeRoam'));
-    g.goTo('sogo_crossing');
-    await g.until(() => g.beat() === 'ch3_boss' && g.state.is('freeRoam'));
-    g.goTo('sogo_plaza_entry');
-    await g.until(() => g.beat() === 'postgame' && g.state.is('freeRoam'));
-    expect(g.combat.started).toEqual(['prologue_alley', 'typhoon_ambush', 'sogo_goons', 'sogo_boss']);
+    await g.until(() => g.beat() === 'ch3_page' && g.state.is('freeRoam'));
+    expect(g.styles.has('wingChun')).toBe(true);
+    await chapter3(g);
+    await chapter4(g);
+    expect(g.combat.started).toEqual([
+      'prologue_alley', 'typhoon_ambush', 'train_wingchun', 'mole_ambush', 'mole_tiger', 'mole_fai', 'sogo_goons', 'sogo_boss',
+    ]);
+    expect(g.combat.allies).toEqual(['mole_ambush:npc_chicken', 'sogo_goons:npc_chicken']);
+    expect(g.titles).toEqual(['第二章', '第三章', '第四章']);
+    expect(g.cards).toEqual(['蝦叔', '笑面虎', '鬼仔輝', '烏鴉', '大佬B']);
     expect(g.bus.payloads('state:changed').some((p) => p?.to === 'credits')).toBe(true);
-    expect(g.entities.getCharacter('boss_crow')).toBeNull();
-    expect(quest(g, 'main_ch3')).toBe('completed');
+    for (const body of ['boss_crow', 'boss_fai', 'boss_shrimp']) expect(g.entities.getCharacter(body), body).toBeNull();
+    for (const q of ['main_ch1', 'main_ch2', 'main_ch3', 'main_ch4']) expect(quest(g, q), q).toBe('completed');
     expect(g.narrative.getFlag('game_cleared')).toBe(true);
     expect(g.state.illegal).toEqual([]);
+  });
+
+  it('remembers what became of 鬼仔輝', async () => {
+    for (const [pick, spared] of [[0, true], [1, false]] as const) {
+      const g = makeGame({ chapter: 3 });
+      g.combat.autoWin = true;
+      g.choose(() => pick);
+      await g.narrative.startNewGame();
+      await chapter3(g);
+      expect(g.narrative.getFlag('fai_spared')).toBe(spared);
+      const before = g.ctx.inventory.money;
+      g.goTo('sogo_crossing');
+      await g.until(() => g.beat() === 'ch4_boss' && g.state.is('freeRoam'));
+      expect(g.entities.getCharacter('npc_fai') !== null).toBe(spared);
+      if (spared) {
+        await talkTo(g, 'npc_fai');
+        expect(g.items.get('tiger_balm')).toBeGreaterThanOrEqual(2);
+        expect(g.interactable('talk_npc_fai').isEnabled()).toBe(false);
+      }
+      g.goTo('sogo_plaza_entry');
+      await g.until(() => g.beat() === 'postgame' && g.state.is('freeRoam'));
+      expect(g.ctx.inventory.money - before).toBe(spared ? 0 : 2000);
+    }
+  });
+
+  it('hands 山雞 to combat and walks him along in chapter 4', async () => {
+    const g = makeGame({ chapter: 4 });
+    await g.narrative.startNewGame();
+    const chicken = g.entities.getCharacter('npc_chicken');
+    expect(g.combat.ally).toBe(chicken);
+    expect(chicken?.brain).not.toBeNull();
+    expect(chicken?.position.distanceTo(g.player.position)).toBeLessThan(2);
+    g.combat.autoWin = true;
+    g.goTo('sogo_crossing');
+    await g.until(() => g.beat() === 'ch4_boss' && g.state.is('freeRoam'));
+    expect(g.combat.ally).toBeNull();
+    expect(g.entities.getCharacter('npc_chicken')?.brain).toBeNull();
+  });
+
+  it('skipping a cutscene drops its lines but keeps its choices and consequences', async () => {
+    const g = makeGame({ chapter: 3 });
+    g.combat.autoWin = true;
+    await g.narrative.startNewGame();
+    g.holdLines(true);
+    const skipTo = async (at: string, next: string): Promise<void> => {
+      g.goTo(at);
+      await g.until(() => {
+        g.skip();
+        return g.beat() === next && g.state.is('freeRoam');
+      });
+    };
+    await skipTo('percy_north', 'ch3_rescue');
+    const shown = g.lines.length;
+    expect(shown).toBeLessThanOrEqual(2);
+    await skipTo('percy_alley', 'ch3_tiger');
+    expect(g.items.get('tiger_balm')).toBe(1);
+    await skipTo('percy_north', 'ch3_fai');
+    await skipTo('typhoon_promenade', 'ch4_crossing');
+    expect(g.lines.filter((l) => l.choices)).toHaveLength(1);
+    expect(g.narrative.getFlag('fai_spared')).toBe(true);
+    expect(g.state.illegal).toEqual([]);
+  });
+
+  it('shoots 陳導嘅 last scene', async () => {
+    const g = makeGame({ chapter: 2 });
+    g.combat.autoWin = true;
+    await g.narrative.startNewGame();
+    g.interactable('talk_npc_director').interact();
+    await g.until(() => quest(g, 'sub_film') === 'completed' && g.state.is('freeRoam'));
+    expect(g.combat.started).toEqual(['substory_film']);
+    await talkTo(g, 'npc_director');
+    expect(g.state.illegal).toEqual([]);
+  });
+
+  it('learns 洪拳 from 魚蛋嬸, who then goes back to selling fishballs', async () => {
+    const g = makeGame({ chapter: 3 });
+    g.combat.autoWin = true;
+    await g.narrative.startNewGame();
+    const stall = g.interactable('hs_curry_fishball');
+    stall.interact();
+    await g.until(() => g.combat.active === 'train_hunggar');
+    expect(g.entities.getCharacter('npc_auntie')).toBeNull();
+    await g.until(() => quest(g, 'sub_hunggar') === 'completed' && g.state.is('freeRoam'));
+    expect(g.styles.has('hungGar')).toBe(true);
+    expect(g.entities.getCharacter('npc_auntie')).not.toBeNull();
+    stall.interact();
+    await g.until(() => g.bus.payloads('state:changed').some((p) => p?.to === 'shop') && g.state.is('freeRoam'));
+    expect(g.state.illegal).toEqual([]);
+  });
+
+  it('sings with 莉莉 until it is good enough, and again for fun', async () => {
+    const g = makeGame({ chapter: 3 });
+    await g.narrative.startNewGame();
+    const sing = async (score: number): Promise<void> => {
+      g.songScore(score);
+      const n = g.saves.length;
+      g.interactable('talk_npc_singer').interact();
+      await g.until(() => g.saves.length > n && g.state.is('freeRoam'));
+    };
+    await sing(30);
+    expect(quest(g, 'sub_karaoke')).toBe('active');
+    const before = g.ctx.inventory.money;
+    await sing(95);
+    expect(quest(g, 'sub_karaoke')).toBe('completed');
+    expect(g.ctx.inventory.money).toBe(before + 800);
+    await sing(70);
+    expect(g.ctx.inventory.money).toBe(before + 900);
+    expect(g.narrative.getFlag('karaoke_best')).toBe(95);
+  });
+
+  it('takes a taxi across the district for a fare', async () => {
+    const g = makeGame({ skipIntro: true });
+    await g.narrative.startNewGame();
+    const before = g.ctx.inventory.money;
+    g.interactable('hs_taxi_percy').interact();
+    await g.until(() => g.player.position.x === -20.5 && g.state.is('freeRoam'));
+    expect(g.ctx.inventory.money).toBeLessThan(before);
+    g.ctx.inventory.spendMoney(g.ctx.inventory.money);
+    g.interactable('hs_taxi_percy').interact();
+    await g.advance(3);
+    expect(g.player.position.x).toBe(-20.5);
+    expect(g.state.illegal).toEqual([]);
+  });
+
+  it('picks a three-chapter save up where it left off', async () => {
+    const old = {
+      narrative: {
+        v: 1, beat: 'ch3_boss', pendingFight: 'sogo_boss', flags: { ch1_done: true, ch2_done: true, random_on: true, substories_unlocked: true },
+        quests: {
+          main_ch1: { status: 'completed', stage: 'clear' }, main_ch2: { status: 'completed', stage: 'pier' },
+          main_ch3: { status: 'active', stage: 'plaza' }, sub_debt: { status: 'completed', stage: 'iou' },
+        },
+      },
+    };
+    const g = makeGame();
+    g.restore(JSON.stringify(old));
+    g.state.transition('title');
+    expect(g.ctx.save.load()).toBe(true);
+    void g.narrative.continueGame();
+    await g.until(() => g.combat.active === 'sogo_boss');
+    expect(quest(g, 'main_ch3')).toBe('completed');
+    expect(quest(g, 'main_ch4')).toBe('active');
+    expect(quest(g, 'sub_debt')).toBe('completed');
+    expect(quest(g, 'sub_hunggar')).toBe('available');
+    expect(g.styles.has('wingChun')).toBe(true);
   });
 });

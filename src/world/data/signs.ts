@@ -311,6 +311,15 @@ const LANDMARKS: readonly SignDef[] = [
     text: '凍檸茶 奶茶 菠蘿油', kind: 'box', vertical: false, x: -71.9, y: FASCIA_Y, z: -38.2, yaw: HALF_PI, w: 5.6, h: 0.8,
     depth: WALL_DEPTH, twoSided: false, mount: 0, color: 0xc81820, panel: 0xf2ede0, mode: 'steady', font: 'serif', shape: 'board', power: 1, phase: 0,
   },
+  // 金曲卡拉OK, over its doorway and hung out over the pavement.
+  {
+    text: '金曲卡拉OK', kind: 'neon', vertical: false, x: -71.9, y: 4.05, z: -70, yaw: HALF_PI, w: 5.4, h: 1.15,
+    depth: WALL_DEPTH, twoSided: false, mount: 0, color: 0xff3c9a, panel: 0x1c0c16, mode: 'chaseX', font: 'sans', shape: 'board', power: 1, phase: 0,
+  },
+  {
+    text: '卡拉OK', kind: 'neon', vertical: true, x: -70.9, y: 7.4, z: -70, yaw: 0, w: 1.3, h: 4.6, depth: 0.22,
+    twoSided: true, mount: -1.1, color: 0x38e8ff, panel: 0x0c1216, mode: 'chaseY', font: 'sans', shape: 'board', power: 1, phase: 0.7,
+  },
   // The loan shark over substory_debt.
   {
     text: '大發財務', kind: 'box', vertical: false, x: -118, y: FASCIA_Y, z: 23.93, yaw: Math.PI, w: 3.6, h: 0.95,

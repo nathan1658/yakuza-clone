@@ -21,7 +21,7 @@ const EVERY_CLIP: Record<AnimClip, true> = {
   ko: true, grabbed: true, thrown: true,
   pickup: true, stab: true, parry: true, kipUp: true,
   wcIdle: true, wcPunchL: true, wcPunchR: true, wcElbow: true, wcPalm: true, wcKick: true, wcFlurry: true,
-  hgIdle: true, hgClawR: true, hgClawL: true, hgTwin: true, hgHammer: true, hgSweep: true, hgTiger: true, victory: true,
+  hgIdle: true, hgClawR: true, hgClawL: true, hgTwin: true, hgHammer: true, hgSweep: true, hgTiger: true, victory: true, sing: true,
 };
 const NAMES = Object.keys(EVERY_CLIP) as AnimClip[];
 

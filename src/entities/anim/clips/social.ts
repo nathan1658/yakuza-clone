@@ -166,6 +166,16 @@ const phone = clip('phone', 4.0, true, [
   key(0.5, stand({ ...HIP_R, neck: [0.1, -0.2, 0.06], head: [0.05, -0.1, 0.1], armR: EAR, armL: ON_HIP_L }), 'inOutQuad'),
 ]);
 
+/** A mic held up to the mouth, the free hand reaching for the high notes; one sway every two beats. */
+const MIC: ArmTarget = { at: [-0.05, 1.47, 0.2], pole: [-1, -0.8, 0.2], hand: [-0.3, 0.2, 0.3] };
+
+const sing = clip('sing', 2.4, true, [
+  key(0, stand({ ...HIP_L, neck: [-0.08, 0.1, 0], head: [-0.06, 0.05, 0.08], armR: MIC, armL: { at: [0.3, 1.05, 0.22], pole: [1, -0.6, -0.4], hand: [0, 0, 0.4] } }), 'inOutQuad'),
+  key(0.25, stand({ ...HIP_R, neck: [-0.18, -0.05, 0], head: [-0.12, 0, -0.05], armR: MIC, armL: { at: [0.38, 1.35, 0.3], pole: [1, -0.6, -0.4], hand: [0, 0, 0.7] } }), 'inOutQuad'),
+  key(0.5, stand({ ...HIP_L, neck: [-0.05, 0.2, 0], head: [-0.04, 0.1, 0.08], armR: MIC, armL: { at: [0.26, 1.2, 0.34], pole: [1, -0.6, -0.4], hand: [0, 0, 0.5] } }), 'inOutQuad'),
+  key(0.75, stand({ ...HIP_R, neck: [-0.22, 0, 0], head: [-0.16, -0.05, -0.05], armR: MIC, armL: { at: [0.42, 1.55, 0.2], pole: [1, -0.6, -0.4], hand: [0, 0, 0.9] } }), 'inOutQuad'),
+]);
+
 const cheerPose = (y: number, lift: number): Pose => stand({
   root: [0, -y, 0], feet: [{ at: [0.14, ANKLE, 0.02] }, { at: [-0.14, ANKLE, 0.02] }],
   neck: [-0.15, 0, 0], head: [-0.1, 0, 0],
@@ -295,5 +305,5 @@ const sitGround = clip('sitGround', 4.0, true, [
 
 export const SOCIAL_CLIP_DEFS: readonly AnimClipDef[] = [
   talk, talkAngry, listen, nod, shrug, point, bow, crossArms, eat, drink, phone, cheer, cower, lean, smoke,
-  vendorIdle, taunt, victory, pickup, sitGround,
+  vendorIdle, taunt, victory, pickup, sitGround, sing,
 ];

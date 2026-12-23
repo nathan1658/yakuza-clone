@@ -403,7 +403,7 @@ export type SfxId =
 
 export type MusicId =
   | 'none' | 'title' | 'explore_night' | 'explore_harbour' | 'tension'
-  | 'combat_street' | 'combat_boss' | 'victory' | 'ending';
+  | 'combat_street' | 'combat_duel' | 'combat_boss' | 'victory' | 'ending' | 'karaoke';
 
 export interface PlaySfxOptions {
   /** World position for 3D panning/attenuation. Omit for 2D (UI) sounds. */
@@ -420,6 +420,8 @@ export interface IAudioSystem {
   /** Crossfade to a music track. Same id = no-op. */
   playMusic(id: MusicId, crossfadeSec?: number): void;
   readonly currentMusic: MusicId;
+  /** Seconds into the current track, or null while nothing is sounding (rhythm games follow this). */
+  readonly musicTime: number | null;
   /** Temporarily lower music/ambience (dialogue, heat actions). */
   duck(amount: number, realDuration: number): void;
   setVolume(bus: 'master' | 'music' | 'sfx' | 'ambience', value: number): void;
@@ -474,6 +476,9 @@ export type LocationId =
   | 'typhoon_pier'            // pier with 蝦叔's sampan
   | 'typhoon_payphone'
   | 'typhoon_crab_boat'       // 避風塘炒蟹 floating restaurant (shop)
+  | 'typhoon_lesson'          // open stretch of promenade by the pier (蝦叔 teaches here)
+  | 'percy_karaoke'           // outside 金曲卡拉OK, by the street machine
+  | 'hennessy_film'           // 陳導's film set in the lane off Hennessy Road
   | 'substory_pager'          // where the lost pager lies
   | 'substory_debt';          // where the debt collectors lurk
 
@@ -482,11 +487,12 @@ export interface WorldLocation {
   yaw: number;
 }
 
-export type HotspotKind = 'vendor' | 'payphone' | 'pickup';
+export type HotspotKind = 'vendor' | 'payphone' | 'pickup' | 'taxi';
 
 export type HotspotId =
   | 'hs_curry_fishball' | 'hs_cha_chaan_teng' | 'hs_newsstand' | 'hs_crab_boat'
   | 'hs_payphone_percy' | 'hs_payphone_hennessy' | 'hs_payphone_sogo' | 'hs_payphone_typhoon'
+  | 'hs_taxi_percy' | 'hs_taxi_hennessy' | 'hs_taxi_sogo' | 'hs_taxi_typhoon'
   | 'hs_lost_pager';
 
 /**
@@ -644,7 +650,7 @@ export type AnimClip =
   | 'combatIdle' | 'combatWalkF' | 'combatWalkB' | 'combatWalkL' | 'combatWalkR'
   // social / ambient
   | 'talk' | 'talkAngry' | 'listen' | 'nod' | 'shrug' | 'point' | 'bow' | 'crossArms'
-  | 'eat' | 'drink' | 'phone' | 'cheer' | 'cower' | 'flee' | 'lean' | 'smoke' | 'vendorIdle' | 'taunt' | 'sitGround'
+  | 'eat' | 'drink' | 'phone' | 'cheer' | 'cower' | 'flee' | 'lean' | 'smoke' | 'vendorIdle' | 'taunt' | 'sitGround' | 'sing'
   // attacks (impactAt required)
   | 'jab' | 'cross' | 'hook' | 'uppercut' | 'frontKick' | 'roundhouse' | 'spinKick'
   | 'heavyPunch' | 'rushPunch' | 'stomp' | 'dropKick'
@@ -1158,7 +1164,7 @@ export type QuestKind = 'main' | 'substory';
 
 export interface QuestMarker {
   id: string;
-  kind: 'main' | 'substory' | 'shop' | 'save';
+  kind: 'main' | 'substory' | 'shop' | 'save' | 'taxi';
   position: Vector3;
   label?: string;
 }
@@ -1204,6 +1210,46 @@ export interface INarrative {
 // UI
 // ---------------------------------------------------------------------------
 
+export type PauseTabId = 'inventory' | 'skills' | 'quests' | 'map' | 'settings' | 'system';
+
+export type KaraokeKey = 'up' | 'down' | 'left' | 'right';
+
+export interface KaraokeNote {
+  /** Beats from the start of the song. */
+  at: number;
+  key: KaraokeKey;
+  /** Beats to keep it held (0 = tap). */
+  hold: number;
+}
+
+export interface KaraokeLine {
+  /** Beats: when the line starts being sung, and how long it lasts. */
+  at: number;
+  length: number;
+  text: string;
+  gloss: string;
+}
+
+export interface KaraokeSong {
+  titleZh: string;
+  titleEn: string;
+  music: MusicId;
+  bpm: number;
+  /** Length in beats. */
+  beats: number;
+  lines: readonly KaraokeLine[];
+  notes: readonly KaraokeNote[];
+}
+
+export interface KaraokeResult {
+  /** 0..100. */
+  score: number;
+  maxCombo: number;
+  perfect: number;
+  good: number;
+  miss: number;
+}
+
 export interface DialogueLineView {
   /** Speaker display name, e.g. '山雞'. Empty string = narration. */
   speaker: string;
@@ -1241,9 +1287,15 @@ export interface IUIManager {
   hideBossBar(): void;
   /** QTE prompt; resolves true on success. Handles its own input. */
   runQTE(keys: InputAction[], windowSec: number): Promise<boolean>;
+  /** The rhythm game: starts the song, shows lyrics and prompts, resolves when it is over. */
+  playKaraoke(song: KaraokeSong): Promise<KaraokeResult>;
+  /** Freeze-frame introduction of someone who matters: big name, title, English line. */
+  showNameCard(name: string, title: string, nameEn: string, durationSec?: number): Promise<void>;
+  /** While set, holding cancel calls it once (cutscene skip). Null hides the hint. */
+  setSkip(onSkip: (() => void) | null): void;
   /** Shop menu for a shop; resolves when closed. */
   openShop(shop: ShopId): Promise<void>;
-  openPauseMenu(tab?: 'inventory' | 'quests' | 'system'): void;
+  openPauseMenu(tab?: PauseTabId): void;
   closePauseMenu(): void;
   /** Title screen; resolves with the chosen option (after a user gesture). */
   showTitleScreen(hasSave: boolean): Promise<'new' | 'continue'>;

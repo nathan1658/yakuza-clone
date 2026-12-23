@@ -31,6 +31,9 @@ export const LOCATIONS: Readonly<Record<LocationId, WorldLocation>> = {
   typhoon_pier: L(-31, -188, -HALF_PI),
   typhoon_payphone: L(-80, -152.1, 0),
   typhoon_crab_boat: L(20, -191.3, 0),
+  typhoon_lesson: L(-30, -166, -HALF_PI),
+  percy_karaoke: L(-70.6, -68.5, HALF_PI),
+  hennessy_film: L(10.4, 31, Math.PI),
   substory_pager: L(-40, 22.6, 0),
   substory_debt: L(-118, 20.4, 0),
 };
@@ -54,6 +57,15 @@ const payphone = (id: HotspotDef['id'], x: number, z: number): HotspotDef => ({
   label: '打電話',
 });
 
+/** A spare taxi waits at each of these; see the parked ones in the furniture table. */
+const taxi = (id: HotspotDef['id'], x: number, z: number): HotspotDef => ({
+  id,
+  kind: 'taxi',
+  position: new Vector3(x, 0, z),
+  radius: HOTSPOT_RADIUS,
+  label: '搭的士',
+});
+
 const pager = LOCATIONS.substory_pager.position;
 
 export const HOTSPOTS: readonly HotspotDef[] = [
@@ -65,5 +77,9 @@ export const HOTSPOTS: readonly HotspotDef[] = [
   payphone('hs_payphone_hennessy', 20, 22.2),
   payphone('hs_payphone_sogo', 56, 22.2),
   payphone('hs_payphone_typhoon', -80, -151.8),
+  taxi('hs_taxi_percy', -59.4, -67.4),
+  taxi('hs_taxi_hennessy', -20.5, 3.8),
+  taxi('hs_taxi_sogo', 82.2, -20),
+  taxi('hs_taxi_typhoon', -72, -154.6),
   { id: 'hs_lost_pager', kind: 'pickup', position: pager.clone(), radius: HOTSPOT_RADIUS, label: '拾起' },
 ];

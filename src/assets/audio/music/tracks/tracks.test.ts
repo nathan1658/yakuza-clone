@@ -6,7 +6,7 @@ import { TRACKS } from './index';
 
 const IDS: TrackId[] = [
   'title', 'explore_night', 'explore_harbour', 'tension',
-  'combat_street', 'combat_boss', 'victory', 'ending',
+  'combat_street', 'combat_duel', 'combat_boss', 'victory', 'ending', 'karaoke',
 ];
 
 describe('tracks', () => {
@@ -46,11 +46,17 @@ describe('tracks', () => {
     }
   });
 
+  it('the karaoke song runs exactly as long as its chart', () => {
+    const t = compileTrack(TRACKS.karaoke);
+    expect(t.form.reduce((n, s) => n + s.bars, 0) * 4).toBe(80);
+    for (const s of t.form) for (const { pat } of s.layers) expect((s.bars * STEPS_PER_BAR) % pat.steps, s.name).toBe(0);
+  });
+
   it('victory is a one-shot of about four bars; the rest loop', () => {
     const v = compileTrack(TRACKS.victory);
     expect(v.def.loop).toBe(false);
     expect(v.form.reduce((n, s) => n + s.bars, 0)).toBe(4);
-    for (const id of IDS) if (id !== 'victory') expect(TRACKS[id].loop).toBe(true);
+    for (const id of IDS) if (id !== 'victory' && id !== 'karaoke') expect(TRACKS[id].loop).toBe(true);
     expect(STEPS_PER_BAR * v.stepDur * 4).toBeLessThan(10);
   });
 

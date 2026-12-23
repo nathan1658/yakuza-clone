@@ -26,19 +26,50 @@ export type TalkOption = { kind: 'beat' } | { kind: 'dialogue'; id: DialogueId }
 
 const TALK_LABEL = '對話';
 const TALK_RADIUS = 2.2;
+/** Reached through their stall's own prompt instead. */
+const BEHIND_COUNTER: ReadonlySet<string> = new Set(['npc_auntie']);
 /** Where a despawned NPC's (disabled) prompt lives. */
 const NOWHERE = new Vector3(0, -1000, 0);
 
 const say = (id: DialogueId): TalkOption => ({ kind: 'dialogue', id });
 
 function chickenOption(s: TalkState): TalkOption | null {
-  if (s.beat === 'postgame') return say('chicken_post');
-  return beatInRange(s.beat, 'ch2_go_typhoon', 'ch3_crossing') ? say('chicken_ch2') : null;
+  if (s.beat === 'postgame') return say(s.flag('chicken_with') ? 'chicken_with' : 'chicken_post');
+  if (s.beat === 'ch4_crossing') return say('chicken_ch4');
+  if (s.beat === 'ch4_boss') return say('chicken_hold');
+  return beatInRange(s.beat, 'ch2_go_typhoon', 'ch3_page') ? say('chicken_ch2') : null;
+}
+
+function faiOption(s: TalkState): TalkOption | null {
+  if (s.beat === 'postgame') return say('fai_post');
+  if (s.beat === 'ch4_boss') return s.flag('fai_gift') ? null : say('fai_sogo');
+  if (beatInRange(s.beat, 'ch2_go_typhoon', 'ch3_page')) return say('fai_ch2');
+  return beatInRange(s.beat, 'ch1_alley', 'ch2_go_typhoon') ? say('fai_ch1') : null;
 }
 
 function shrimpOption(s: TalkState): TalkOption | null {
   if (s.beat === 'postgame') return say('shrimp_post');
-  return beatInRange(s.beat, 'ch3_crossing') ? say('shrimp_ch3') : null;
+  return beatInRange(s.beat, 'ch3_page') ? say('shrimp_later') : null;
+}
+
+/** 魚蛋嬸 is reached over her counter (see Hotspots), so this only matters to the stall. */
+function auntieOption(s: TalkState): TalkOption | null {
+  const status = s.status('sub_hunggar');
+  if (status === 'active') return say('hunggar_again');
+  return status === 'available' ? say('hunggar_intro') : null;
+}
+
+function directorOption(s: TalkState): TalkOption | null {
+  if (s.flag('film_done')) return say('film_post');
+  const status = s.status('sub_film');
+  if (status === 'active') return say('film_again');
+  return status === 'available' ? say('film_intro') : null;
+}
+
+function singerOption(s: TalkState): TalkOption | null {
+  const status = s.status('sub_karaoke');
+  if (status === 'available') return say('karaoke_intro');
+  return status === 'locked' ? null : say('karaoke_again');
 }
 
 function debtorOption(s: TalkState): TalkOption | null {
@@ -59,7 +90,11 @@ function pagerOwnerOption(s: TalkState): TalkOption | null {
 
 const SIDE_TALK: Record<string, (s: TalkState) => TalkOption | null> = {
   npc_chicken: chickenOption,
+  npc_fai: faiOption,
   npc_shrimp: shrimpOption,
+  npc_auntie: auntieOption,
+  npc_director: directorOption,
+  npc_singer: singerOption,
   npc_debtor: debtorOption,
   npc_pager_owner: pagerOwnerOption,
 };
@@ -86,6 +121,7 @@ export function liveTalkState(rt: Rt): TalkState {
 
 export function registerTalk(rt: Rt, npcs: Npcs, state: TalkState, onTalk: (npc: string) => void): void {
   for (const def of NPCS) {
+    if (BEHIND_COUNTER.has(def.id)) continue;
     rt.ctx.interactions.register({
       id: `talk_${def.id}`,
       label: TALK_LABEL,

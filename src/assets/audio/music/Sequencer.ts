@@ -27,7 +27,7 @@ export class Sequencer {
   private transpose = 0;
   private endTime = Infinity;
 
-  constructor(private readonly c: BaseAudioContext, def: TrackDef, dest: AudioNode, start: number) {
+  constructor(private readonly c: BaseAudioContext, def: TrackDef, dest: AudioNode, private readonly start: number) {
     this.track = compileTrack(def);
     this.fader = gain(c, 0);
     this.fader.connect(dest);
@@ -42,6 +42,11 @@ export class Sequencer {
 
   get id(): TrackDef['id'] {
     return this.track.def.id;
+  }
+
+  /** Seconds since the first downbeat (negative just before it). */
+  get position(): number {
+    return this.c.currentTime - this.start;
   }
 
   /** A non-looping track has scheduled its last note. */

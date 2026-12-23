@@ -38,8 +38,19 @@ describe('talkOption', () => {
     expect(talkOption('npc_chicken', state({ beat: 'ch1_alley' }))).toBeNull();
     expect(talkOption('npc_chicken', state({ beat: 'ch2_ambush' }))).toEqual(dialogue('chicken_ch2'));
     expect(talkOption('npc_chicken', state({ beat: 'postgame' }))).toEqual(dialogue('chicken_post'));
-    expect(talkOption('npc_shrimp', state({ beat: 'ch3_boss' }))).toEqual(dialogue('shrimp_ch3'));
+    expect(talkOption('npc_shrimp', state({ beat: 'ch4_boss' }))).toEqual(dialogue('shrimp_later'));
     expect(talkOption('npc_shrimp', state({ beat: 'postgame' }))).toEqual(dialogue('shrimp_post'));
+  });
+
+  it('gives 山雞 something to say wherever he follows', () => {
+    expect(talkOption('npc_chicken', state({ beat: 'ch4_crossing' }))).toEqual(dialogue('chicken_ch4'));
+    expect(talkOption('npc_chicken', state({ beat: 'ch4_boss' }))).toEqual(dialogue('chicken_hold'));
+    expect(talkOption('npc_chicken', state({ beat: 'postgame', flags: { chicken_with: true } }))).toEqual(dialogue('chicken_with'));
+  });
+
+  it('lets 鬼仔輝 pay his debt once', () => {
+    expect(talkOption('npc_fai', state({ beat: 'ch4_boss' }))).toEqual(dialogue('fai_sogo'));
+    expect(talkOption('npc_fai', state({ beat: 'ch4_boss', flags: { fai_gift: true } }))).toBeNull();
   });
 
   it('walks 魚蛋佬 through the debt substory', () => {
@@ -57,6 +68,12 @@ describe('talkOption', () => {
     expect(talkOption('npc_pager_owner', active('return', { pager_lost: 1 }))).toEqual(dialogue('pager_return'));
     expect(talkOption('npc_pager_owner', active('owner', { pager_lost: 1 }))).toEqual(dialogue('pager_return_surprise'));
     expect(talkOption('npc_pager_owner', state({ flags: { pager_done: true }, items: { pager_lost: 1 } }))).toBeNull();
+  });
+
+  it('offers the 洪拳 lesson over the counter, and only while it is on', () => {
+    expect(talkOption('npc_auntie', state({ status: { sub_hunggar: 'available' } }))).toEqual(dialogue('hunggar_intro'));
+    expect(talkOption('npc_auntie', state({ status: { sub_hunggar: 'active' } }))).toEqual(dialogue('hunggar_again'));
+    expect(talkOption('npc_auntie', state({ status: { sub_hunggar: 'completed' } }))).toBeNull();
   });
 
   it('never offers vendors a talk (their stall is the interaction)', () => {

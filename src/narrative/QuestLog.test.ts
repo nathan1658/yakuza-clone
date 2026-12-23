@@ -14,8 +14,12 @@ describe('QuestLog', () => {
       main_ch1: 'active',
       main_ch2: 'locked',
       main_ch3: 'locked',
+      main_ch4: 'locked',
       sub_debt: 'locked',
       sub_pager: 'locked',
+      sub_film: 'locked',
+      sub_hunggar: 'locked',
+      sub_karaoke: 'locked',
     });
     expect(log.tracked()).toEqual({ titleZh: '第一章 波斯富街', objectiveZh: '去波斯富街搵山雞' });
   });

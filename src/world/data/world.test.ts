@@ -21,8 +21,8 @@ const inBounds = (x: number, z: number): boolean =>
 describe('locations and hotspots', () => {
   const ids = Object.keys(LOCATIONS) as LocationId[];
 
-  it('has all 22 anchors, walkable, in bounds, on the ground', () => {
-    expect(ids).toHaveLength(22);
+  it('has all 25 anchors, walkable, in bounds, on the ground', () => {
+    expect(ids).toHaveLength(25);
     for (const id of ids) {
       const { position: p, yaw } = LOCATIONS[id];
       expect(inBounds(p.x, p.z), id).toBe(true);
@@ -34,19 +34,19 @@ describe('locations and hotspots', () => {
 
   it('puts each anchor in the expected zone', () => {
     const expected: Record<ZoneId, LocationId[]> = {
-      percy: ['player_start', 'percy_curry_fishball', 'percy_alley', 'percy_north', 'percy_payphone'],
-      hennessy: ['hennessy_center', 'hennessy_newsstand', 'hennessy_payphone', 'substory_pager', 'substory_debt'],
+      percy: ['player_start', 'percy_curry_fishball', 'percy_alley', 'percy_north', 'percy_payphone', 'percy_karaoke'],
+      hennessy: ['hennessy_center', 'hennessy_newsstand', 'hennessy_payphone', 'substory_pager', 'substory_debt', 'hennessy_film'],
       sogo: ['sogo_crossing', 'sogo_plaza', 'sogo_plaza_entry', 'sogo_payphone', 'sogo_dai_pai_dong'],
-      typhoon: ['typhoon_entry', 'typhoon_promenade', 'typhoon_pier', 'typhoon_crab_boat', 'typhoon_payphone'],
+      typhoon: ['typhoon_entry', 'typhoon_promenade', 'typhoon_pier', 'typhoon_crab_boat', 'typhoon_payphone', 'typhoon_lesson'],
     };
     for (const [zone, locs] of Object.entries(expected)) {
       for (const id of locs) expect(zoneAt(LOCATIONS[id].position.x, LOCATIONS[id].position.z), id).toBe(zone);
     }
   });
 
-  it('has 9 unique walkable hotspots with the agreed labels', () => {
-    expect(new Set(HOTSPOTS.map((h) => h.id)).size).toBe(9);
-    const labels = { vendor: '購買', payphone: '打電話', pickup: '拾起' };
+  it('has 13 unique walkable hotspots with the agreed labels', () => {
+    expect(new Set(HOTSPOTS.map((h) => h.id)).size).toBe(13);
+    const labels = { vendor: '購買', payphone: '打電話', pickup: '拾起', taxi: '搭的士' };
     for (const h of HOTSPOTS) {
       expect(isWalkableXZ(h.position.x, h.position.z), h.id).toBe(true);
       expect(h.label).toBe(labels[h.kind]);

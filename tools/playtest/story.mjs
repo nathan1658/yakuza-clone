@@ -1,0 +1,159 @@
+/**
+ * Plays a chapter of the real game start to finish and photographs it.
+ *
+ *   node tools/playtest/story.mjs <chapter 1-4> <output folder> [choice] [--skip]
+ *
+ * A bot walks into each story trigger, reads every line, picks choice number
+ * [choice] (default 1) and fights with real button presses. It fails when the
+ * story stops moving or the page logs an error. --skip holds the skip key
+ * through every cutscene instead of reading.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { launch, open } from './harness.mjs';
+
+const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const skip = process.argv.includes('--skip');
+const chapter = Number(args[0] ?? 1);
+const out = args[1] ?? 'playtest-out';
+const choice = Number(args[2] ?? 1);
+mkdirSync(out, { recursive: true });
+
+/** Where the player comes from, for each place a beat waits. */
+const APPROACH = {
+  percy_alley: [-72, -58], percy_north: [-64, -92], typhoon_entry: [-63, -136], typhoon_promenade: [-57, -156],
+  sogo_crossing: [64, 6], sogo_plaza_entry: [84, 11],
+};
+const LAST_BEAT = { 1: 'ch2_go_typhoon', 2: 'ch3_page', 3: 'ch4_crossing', 4: 'postgame' }[chapter];
+
+const browser = await launch();
+const t = await open(browser, `debug&skipIntro&chapter=${chapter}`, { width: 960, height: 540 });
+
+await t.eval(({ APPROACH, skip, choice }) => {
+  const pt = window.__pt;
+  const { g } = pt;
+  const beatOf = () => JSON.parse(JSON.stringify(g.narrative.p.rt.story.beat));
+  const s = (window.__story = { beat: beatOf, idle: 0, t: 0, line: '', log: [], fights: {}, deaths: 0 });
+  const down = new Set();
+  const key = (code, on) => {
+    if (on === down.has(code)) return;
+    if (on) { down.add(code); g.input.state.press(code); } else { down.delete(code); g.input.state.release(code); }
+  };
+  const letGo = () => { for (const c of [...down]) key(c, false); };
+  const tap = (code, every) => key(code, Math.floor(s.t / every) % 2 === 0);
+  const steer = (to, sprint) => {
+    const p = g.entities.player.position;
+    const yaw = g.cameraRig.getYaw();
+    const want = Math.atan2(to.x - p.x, to.z - p.z);
+    // Camera-relative keys: turn the direction into W/A/S/D.
+    const a = want - yaw;
+    const f = Math.cos(a), r = -Math.sin(a);
+    key('KeyW', f > 0.38); key('KeyS', f < -0.38); key('KeyD', r > 0.38); key('KeyA', r < -0.38); key('ShiftLeft', sprint);
+  };
+  events: for (const type of ['combat:start', 'combat:end', 'combat:report', 'player:died', 'cutscene:start', 'chapter:start', 'quest:completed']) {
+    g.events.on(type, (e) => s.log.push([Number(pt.now.toFixed(1)), type, e.encounterId ?? e.cutsceneId ?? e.questId ?? e.chapter ?? '', e.rank ?? '']));
+  }
+  g.events.on('player:died', () => { s.deaths++; });
+
+  const roam = () => {
+    const main = g.narrative.getActiveMarkers().find((m) => m.kind === 'main');
+    if (!main) return letGo();
+    const p = g.entities.player;
+    const spot = Object.entries(APPROACH).find(([id]) => g.world.getLocation(id).position.distanceTo(main.position) < 0.1);
+    if (p.position.distanceTo(main.position) > 40) {
+      const v = main.position.clone();
+      if (spot) v.set(spot[1][0], 0, spot[1][1]); else { v.x += 2.5; if (!g.world.isWalkable(v)) v.x -= 5; }
+      p.teleport(v);
+      g.cameraRig.snapBehindTarget();
+      return letGo();
+    }
+    steer(main.position, true);
+    if (!spot && p.position.distanceTo(main.position) < 2.2) { letGo(); tap('KeyE', 0.15); }
+  };
+  const fight = () => {
+    const p = g.entities.player;
+    let best = null, d = 1e9;
+    for (const e of g.combat.getActiveEnemies()) {
+      const q = e.position.distanceTo(p.position) + (e.combatState === 'downed' ? 3 : 0);
+      if (q < d) { d = q; best = e; }
+    }
+    if (!best) return letGo();
+    const beat = Math.floor(s.t * 10);
+    const threat = g.combat.getActiveEnemies().some((e) => e.combatState === 'attacking' && e.position.distanceTo(p.position) < 2.6);
+    key('KeyL', threat && beat % 7 < 4);
+    if (d > 1.4) steer(best.position, false); else for (const c of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft']) key(c, false);
+    if (!g.combat.lockTarget) tap('KeyQ', 0.2); else key('KeyQ', false);
+    key('KeyJ', d < 2 && !threat && beat % 3 === 0);
+    key('KeyK', d < 2 && !threat && beat % 17 === 5);
+    key('KeyF', g.combat.heatActionAvailable !== null && beat % 4 === 0);
+    // What anyone does when it goes badly: eat something.
+    if (p.hp < p.maxHp * 0.35) for (const it of g.inventory.getItems()) if (g.inventory.getItemDef(it.id).heal && g.inventory.useItem(it.id)) break;
+  };
+  let hadChoices = 0;
+  const read = () => {
+    const box = document.querySelector('.yk-dialogue.is-on');
+    const rows = [...document.querySelectorAll('.yk-dialogue.has-choices .yk-dlg-choice')];
+    const text = document.querySelector('.yk-dlg-shown')?.textContent ?? '';
+    const full = text + (document.querySelector('.yk-dlg-rest')?.textContent ?? '');
+    if (box && full !== s.line) { s.line = full; s.since = s.t; }
+    key('Escape', skip && !rows.length && g.state.is('cutscene'));
+    if (rows.length) { hadChoices += 1; if (hadChoices > 20) { rows[Math.min(choice, rows.length) - 1].click(); hadChoices = 0; } key('Enter', false); return; }
+    hadChoices = 0;
+    // Long enough on each line for Node to take its picture of it.
+    if (box && !skip && s.t - (s.since ?? 0) > 1.6) tap('Enter', 0.12); else key('Enter', false);
+  };
+  pt.bot = (dt) => {
+    s.t += dt;
+    if (window.__hold) return true;
+    const mode = g.state.mode;
+    s.mode = mode;
+    if (mode === 'freeRoam') roam();
+    else if (mode === 'combat' || mode === 'heatAction') fight();
+    else if (mode === 'shop' || mode === 'credits') tap('Escape', 0.3);
+    else if (mode === 'gameOver') tap('Enter', 0.3);
+    else { for (const c of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK', 'KeyL', 'KeyE', 'KeyF', 'KeyQ', 'ShiftLeft']) key(c, false); read(); }
+    if (mode === 'dialogue') return undefined;
+    return undefined;
+  };
+}, { APPROACH, skip, choice });
+
+const started = Date.now();
+let n = 0;
+let seen = '';
+let stuck = 0;
+let last = '';
+for (;;) {
+  await t.step(1, 20);
+  const s = await t.eval(() => {
+    const s = window.__story;
+    const g = window.__pt.g;
+    return {
+      beat: s.beat(), mode: g.state.mode, line: s.line, fight: g.combat.encounterId, t: s.t,
+      hp: Math.round(g.entities.player.hp), foes: g.combat.getActiveEnemies().map((e) => Math.round(e.hp)).join('/'), deaths: s.deaths,
+      card: [...document.querySelectorAll('.yk-namecard, .yk-chapter')].some((e) => Number(getComputedStyle(e).opacity) > 0.5),
+    };
+  });
+  const key = s.mode === 'combat' ? `fight:${s.fight}` : s.card ? `card:${s.beat}:${s.mode}` : `line:${s.line}`;
+  if (key !== seen && s.mode !== 'freeRoam' && !skip) {
+    seen = key;
+    await t.shot(`${out}/ch${chapter}_${String(n++).padStart(3, '0')}.png`);
+  }
+  const progress = `${s.beat}|${s.mode}|${s.line}|${s.foes}|${s.hp}`;
+  stuck = progress === last ? stuck + 1 : 0;
+  last = progress;
+  if (s.beat === LAST_BEAT && s.mode === 'freeRoam') break;
+  if (stuck > 45 || s.t > 900 || s.deaths > 6) {
+    await t.shot(`${out}/ch${chapter}_stuck.png`);
+    console.log(`STUCK ${JSON.stringify(s)}`);
+    process.exitCode = 1;
+    break;
+  }
+}
+const report = await t.eval(() => ({ log: window.__story.log, deaths: window.__story.deaths, sec: Math.round(window.__story.t) }));
+writeFileSync(`${out}/ch${chapter}_log.json`, JSON.stringify({ ...report, problems: t.problems }, null, 1));
+console.log(`chapter ${chapter}: ${report.sec}s played in ${Math.round((Date.now() - started) / 1000)}s, ${n} pictures, ${report.deaths} deaths`);
+for (const l of report.log) console.log(l.join(' '));
+if (t.problems.length) {
+  console.log('PROBLEMS', [...new Set(t.problems)].slice(0, 10).join('\n'));
+  process.exitCode = 1;
+}
+await browser.close();

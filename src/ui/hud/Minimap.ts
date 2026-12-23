@@ -17,6 +17,7 @@ const MARKER_COLOR: Readonly<Record<QuestMarker['kind'], string>> = {
   substory: '#ffd23f',
   shop: '#ff2e88',
   save: '#22e6ff',
+  taxi: '#ff6a4d',
 };
 
 /**

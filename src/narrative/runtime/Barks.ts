@@ -34,13 +34,15 @@ export class Barks {
   constructor(
     private readonly rt: Rt,
     private readonly npcs: Npcs,
+    /** Someone is already talking over the walk. */
+    private readonly hushed: () => boolean = () => false,
   ) {}
 
   update(): void {
     const { ctx, clock, session } = this.rt;
     if (clock.now < this.nextCheck) return;
     this.nextCheck = clock.now + CHECK_EVERY_SEC;
-    if (session.busy || !ctx.state.is('freeRoam')) return;
+    if (session.busy || !ctx.state.is('freeRoam') || this.hushed()) return;
     for (const def of NPCS) {
       if (this.tryBark(def)) return;
     }
