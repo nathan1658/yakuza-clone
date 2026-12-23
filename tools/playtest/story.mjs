@@ -1,18 +1,22 @@
 /**
  * Plays a chapter of the real game start to finish and photographs it.
  *
- *   node tools/playtest/story.mjs <chapter 1-4> <output folder> [choice] [--skip]
+ *   node tools/playtest/story.mjs <chapter 1-4> <output folder> [choice] [--skip] [--hd] [--side=<quest id>]
  *
  * A bot walks into each story trigger, reads every line, picks choice number
  * [choice] (default 1) and fights with real button presses. It fails when the
  * story stops moving or the page logs an error. --skip holds the skip key
- * through every cutscene instead of reading.
+ * through every cutscene instead of reading. --hd takes 2560×1440 JPEGs.
+ * --side=sub_film (sub_debt, sub_pager, sub_hunggar, sub_karaoke) plays that
+ * substory instead of the chapter.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { launch, open } from './harness.mjs';
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const skip = process.argv.includes('--skip');
+const hd = process.argv.includes('--hd');
+const side = process.argv.find((a) => a.startsWith('--side='))?.slice(7) ?? null;
 const chapter = Number(args[0] ?? 1);
 const out = args[1] ?? 'playtest-out';
 const choice = Number(args[2] ?? 1);
@@ -26,9 +30,9 @@ const APPROACH = {
 const LAST_BEAT = { 1: 'ch2_go_typhoon', 2: 'ch3_page', 3: 'ch4_crossing', 4: 'postgame' }[chapter];
 
 const browser = await launch();
-const t = await open(browser, `debug&skipIntro&chapter=${chapter}`, { width: 960, height: 540 });
+const t = await open(browser, `debug&skipIntro&chapter=${chapter}`, hd ? { width: 1280, height: 720, scale: 2 } : { width: 960, height: 540 });
 
-await t.eval(({ APPROACH, skip, choice }) => {
+await t.eval(({ APPROACH, skip, choice, side }) => {
   const pt = window.__pt;
   const { g } = pt;
   const beatOf = () => JSON.parse(JSON.stringify(g.narrative.p.rt.story.beat));
@@ -56,11 +60,13 @@ await t.eval(({ APPROACH, skip, choice }) => {
   g.events.on('heat:action', (e) => { s.heat = e.actionId; });
 
   const roam = () => {
-    const main = g.narrative.getActiveMarkers().find((m) => m.kind === 'main');
+    const title = side && g.narrative.getQuests().find((q) => q.id === side).titleZh;
+    const main = g.narrative.getActiveMarkers().find((m) => (side ? m.label === title : m.kind === 'main'));
     if (!main) return letGo();
     const p = g.entities.player;
     const spot = Object.entries(APPROACH).find(([id]) => g.world.getLocation(id).position.distanceTo(main.position) < 0.1);
-    if (p.position.distanceTo(main.position) > 40) {
+    // He walks in straight lines: across a road with railings, side quests start next to the person.
+    if (p.position.distanceTo(main.position) > (side ? 8 : 40)) {
       const v = main.position.clone();
       if (spot) v.set(spot[1][0], 0, spot[1][1]); else { v.x += 2.5; if (!g.world.isWalkable(v)) v.x -= 5; }
       p.teleport(v);
@@ -68,7 +74,11 @@ await t.eval(({ APPROACH, skip, choice }) => {
       return letGo();
     }
     steer(main.position, true);
-    if (!spot && p.position.distanceTo(main.position) < 2.2) { letGo(); tap('KeyE', 0.15); }
+    // Press only when the prompt on screen is his goal's, not a friend's who tagged along.
+    const offer = g.interactions.current;
+    const at = offer?.getPosition();
+    // (A counter keeps him 2.6 m from a stallholder.)
+    if (!spot && at && Math.hypot(at.x - main.position.x, at.z - main.position.z) < (offer.id.startsWith('hs_') ? 2.8 : 1.6)) { letGo(); tap('KeyE', 0.15); }
   };
   const fight = () => {
     const p = g.entities.player;
@@ -92,6 +102,16 @@ await t.eval(({ APPROACH, skip, choice }) => {
     // What anyone does when it goes badly: eat something.
     if (p.hp < p.maxHp * 0.35) for (const it of g.inventory.getItems()) if (g.inventory.getItemDef(it.id).heal && g.inventory.useItem(it.id)) break;
   };
+  /** A button prompt is up: answer it like a person, a beat after it shows. */
+  const prompt = () => {
+    const box = document.querySelector('.yk-qte.is-on:not(.is-success):not(.is-fail)');
+    if (!box) return false;
+    const label = box.querySelector('.yk-qte-key').textContent;
+    const at = `${label}${box.querySelectorAll('.is-done').length}`;
+    if (at !== s.prompt) { s.prompt = at; s.promptAt = s.t; letGo(); }
+    key(label === 'SPACE' ? 'Space' : `Key${label}`, s.t - s.promptAt > 0.3);
+    return true;
+  };
   let hadChoices = 0;
   const read = () => {
     const box = document.querySelector('.yk-dialogue.is-on');
@@ -103,56 +123,65 @@ await t.eval(({ APPROACH, skip, choice }) => {
     if (rows.length) { hadChoices += 1; if (hadChoices > 20) { rows[Math.min(choice, rows.length) - 1].click(); hadChoices = 0; } key('Enter', false); return; }
     hadChoices = 0;
     // Long enough on each line for Node to take its picture of it.
-    if (box && !skip && s.t - (s.since ?? 0) > 1.6) tap('Enter', 0.12); else key('Enter', false);
+    if (box && !(skip && g.state.is('cutscene')) && s.t - (s.since ?? 0) > 1.6) tap('Enter', 0.12); else key('Enter', false);
   };
   pt.bot = (dt) => {
     s.t += dt;
     const mode = g.state.mode;
     s.mode = mode;
+    if (prompt() || pt.sing()) return;
     if (mode === 'freeRoam') roam();
     else if (mode === 'combat' || mode === 'heatAction') fight();
     else if (mode === 'shop' || mode === 'credits') tap('Escape', 0.3);
     else if (mode === 'gameOver') tap('Enter', 0.3);
     else { for (const c of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK', 'KeyL', 'KeyE', 'KeyF', 'KeyQ', 'ShiftLeft']) key(c, false); read(); }
   };
-}, { APPROACH, skip, choice });
+}, { APPROACH, skip, choice, side });
 
 const started = Date.now();
 let n = 0;
 const seen = new Set();
 let stuck = 0;
+let reported = 0;
 let last = '';
 for (;;) {
   await t.step(1, 20);
-  const s = await t.eval(() => {
+  const s = await t.eval((side) => {
     const s = window.__story;
     const g = window.__pt.g;
     return {
       beat: s.beat(), mode: g.state.mode, line: s.line, fight: g.combat.encounterId, t: s.t,
       hp: Math.round(g.entities.player.hp), foes: g.combat.getActiveEnemies().map((e) => Math.round(e.hp)).join('/'), deaths: s.deaths,
+      song: document.querySelector('.yk-karaoke.is-on .yk-kara-lyric')?.textContent ?? '',
+      done: side && g.narrative.getQuests().find((q) => q.id === side).status === 'completed',
       heat: s.heat ?? '',
       card: [...document.querySelectorAll('.yk-namecard, .yk-chapter')].some((e) => Number(getComputedStyle(e).opacity) > 0.5),
     };
-  });
+  }, side);
   const key = s.mode === 'heatAction' ? `heat:${s.fight}:${s.heat}` : s.mode === 'combat' ? `fight:${s.fight}:${s.foes.split('/').length}` : s.card ? `card:${s.beat}:${s.mode}` : `line:${s.line}`;
   if (!seen.has(key) && s.mode !== 'freeRoam' && !skip) {
     seen.add(key);
-    await t.shot(`${out}/ch${chapter}_${String(n++).padStart(3, '0')}.png`);
+    await t.shot(`${out}/ch${chapter}_${String(n++).padStart(3, '0')}.${hd ? 'jpg' : 'png'}`);
   }
-  const progress = `${s.beat}|${s.mode}|${s.line}|${s.foes}|${s.hp}`;
+  if (Math.floor(s.t / 30) !== reported) {
+    reported = Math.floor(s.t / 30);
+    console.log(`${Math.round(s.t)}s ${s.beat} ${s.mode} hp ${s.hp} foes ${s.foes || '-'} deaths ${s.deaths}`);
+  }
+  const progress = `${s.beat}|${s.mode}|${s.line}|${s.foes}|${s.hp}|${s.song}`;
   stuck = progress === last ? stuck + 1 : 0;
   last = progress;
-  if (s.beat === LAST_BEAT && s.mode === 'freeRoam') break;
-  if (stuck > 45 || s.t > 900 || s.deaths > 6) {
+  if ((side ? s.done : s.beat === LAST_BEAT) && s.mode === 'freeRoam') break;
+  if (stuck > 45 || s.t > (side ? 300 : 900) || s.deaths > 6) {
     await t.shot(`${out}/ch${chapter}_stuck.png`);
     console.log(`STUCK ${JSON.stringify(s)}`);
+    console.log(JSON.stringify(await t.eval(() => { const { g } = window.__pt; return { at: g.entities.player.position.toArray(), prompt: document.querySelector('.yk-prompt')?.textContent, markers: g.narrative.getActiveMarkers().filter((m) => m.kind !== 'shop').map((m) => [m.label, m.position.toArray().map(Math.round)]) }; })));
     process.exitCode = 1;
     break;
   }
 }
 const report = await t.eval(() => ({ log: window.__story.log, deaths: window.__story.deaths, sec: Math.round(window.__story.t) }));
 writeFileSync(`${out}/ch${chapter}_log.json`, JSON.stringify({ ...report, problems: t.problems }, null, 1));
-console.log(`chapter ${chapter}: ${report.sec}s played in ${Math.round((Date.now() - started) / 1000)}s, ${n} pictures, ${report.deaths} deaths`);
+console.log(`${side ?? `chapter ${chapter}`}: ${report.sec}s played in ${Math.round((Date.now() - started) / 1000)}s, ${n} pictures, ${report.deaths} deaths`);
 for (const l of report.log) console.log(l.join(' '));
 if (t.problems.length) {
   console.log('PROBLEMS', [...new Set(t.problems)].slice(0, 10).join('\n'));

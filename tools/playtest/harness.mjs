@@ -36,6 +36,9 @@ function install() {
       a.currentTime = Number(a.currentTime ?? 0) + dms;
     }
   };
+  const NOTE_KEY = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD' };
+  const sung = new WeakSet();
+  let note = null;
   const pt = {
     g,
     drawNext: false,
@@ -64,6 +67,24 @@ function install() {
     },
     hold(code) { g.input.state.press(code); },
     release(code) { g.input.state.release(code); },
+    /** Karaoke: press each note's key as the cursor reaches it, and hold it for its tail. False when nobody is singing. */
+    sing() {
+      if (!document.querySelector('.yk-karaoke.is-on:not(.has-result)')) return false;
+      const x = document.querySelector('.yk-kara-cursor').getBoundingClientRect().x;
+      if (note && x >= note.until) {
+        g.input.state.release(note.key);
+        note = null;
+      }
+      for (const n of document.querySelectorAll('.yk-kara-note')) {
+        const box = n.querySelector('b').getBoundingClientRect();
+        if (sung.has(n) || note || x < box.x + box.width / 2 - 4) continue;
+        sung.add(n);
+        const key = NOTE_KEY[Object.keys(NOTE_KEY).find((k) => n.classList.contains(`is-${k}`))];
+        note = { key, until: x + 6 + (n.querySelector('.yk-kara-tail')?.getBoundingClientRect().width ?? 0) };
+        g.input.state.press(key);
+      }
+      return true;
+    },
     /** Draw one frame, optionally from a camera of our own. */
     draw(cam) {
       if (cam) {
@@ -109,7 +130,7 @@ export async function open(browser, query = 'debug&skipIntro', opts = {}) {
     eval: (fn, arg) => page.evaluate(fn, arg),
     async shot(path, cam) {
       await page.evaluate((c) => window.__pt.draw(c), cam ?? null);
-      await page.screenshot({ path, animations: 'allow' });
+      await page.screenshot({ path, animations: 'allow', ...(path.endsWith('.jpg') ? { type: 'jpeg', quality: 86 } : {}) });
     },
     close: () => context.close(),
   };

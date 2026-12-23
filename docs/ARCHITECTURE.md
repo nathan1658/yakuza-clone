@@ -114,30 +114,46 @@ death:     combat emits 'player:died' → state 'gameOver' → ui.showGameOver()
 
 ## 6. Story (Traditional Chinese, Cantonese)
 
+The main story is one ordered table of beats, `src/narrative/story/beats.ts`. Markers, quest stages, unlocks, chapter skips and saves all come from it.
+
 **Cast**
 - 陳浩南 (player)
-- 山雞 (sworn brother, comic relief)
-- 蝦叔 (old fisherman informant at the typhoon shelter)
-- 咖喱魚蛋 auntie (vendor)
-- 大佬B (only mentioned)
-- 烏鴉 (東星's wild enforcer, the boss)
+- 山雞 (sworn brother; fights at your side in chapter 4)
+- 鬼仔輝 (little brother; the mole)
+- 蝦叔 (old fisherman at the typhoon shelter; teaches 詠春)
+- 魚蛋嬸 (curry fishball vendor; teaches 洪拳)
+- 大佬B (the boss 烏鴉 is after)
+- 笑面虎 (東星 lieutenant)
+- 烏鴉 (東星's mad dog, the final boss)
 
 **Chapters**
-1. **第一章「波斯富街」**
-   - 浩南 meets 山雞 on Percy St.
-   - 東星 thugs shake down the curry fishball auntie.
-   - Tutorial brawl in the alley: basic combo, pick up a folding chair, first heat action.
-   - 山雞 says 烏鴉 is moving into Causeway Bay and tells 浩南 to find 蝦叔 at the typhoon shelter.
-2. **第二章「避風塘」**
-   - 浩南 walks to the promenade and is ambushed by 東星 goons led by a lieutenant.
-   - 蝦叔 reveals that 烏鴉 plans to ambush 大佬B at Sogo tonight.
-3. **第三章「崇光對決」**
-   - At the Sogo crossing: a goon wave, then the showdown with 烏鴉 in the plaza.
-   - The boss fight has three phases: table flip hazards, hyper armor, and a QTE finisher.
-   - Ending cutscene, then credits, then post-game free roam.
+1. **第一章「波斯富街」**: 浩南 meets 山雞; the alley brawl teaches the basics; 魚蛋嬸 is safe.
+2. **第二章「避風塘」**: the promenade ambush led by 笑面虎; 蝦叔 tells what 烏鴉 plans and teaches 詠春.
+3. **第三章「內鬼」**: somebody sold them out. Rescue 山雞, beat 笑面虎 for the name, then face 鬼仔輝 at the water. The player decides what happens to him, and the ending remembers.
+4. **第四章「崇光對決」**: two against the crossing with 山雞, then 烏鴉 in the plaza: three phases (tables, hyper armour, QTE finisher). Ending, credits, free roam.
 
 **Substories**
-- 「魚蛋佬嘅債」: debt collectors harassing a hawker, resolved with a fight.
-- 「失落嘅BB機」: find a lost pager and return it for a reward.
+- 「魚蛋佬嘅債」: debt collectors at a hawker's stall.
+- 「失落嘅BB機」: find a lost pager and its owner.
+- 「陳導唔夠人」: stand in for a stuntman on a film set.
+- 「魚蛋嬸嘅手勢」: spar with 魚蛋嬸 and learn 洪拳.
+- 「莉莉嘅咪」: karaoke with 莉莉, a rhythm game.
 
-**Anywhere in 東星 territory:** random street encounters, with a cooldown.
+**Anywhere in 東星 territory:** random street encounters, with a cooldown. **Taxis** (的士) jump between districts.
+
+## 7. Combat at a glance (`src/combat/`)
+
+- **Styles** (`styles.ts`): 街頭 / 詠春 / 洪拳 are data: strings, finishers, speed, damage taken, parry window.
+- **Parry**: guard pressed just before the blow lands. The attacker staggers and the next blow counts for more.
+- **Heat actions** (`heatTable.ts`): `selectHeatAction` picks one from the situation (weapon in hand, wall behind him, down, blade drawn, 山雞 near, style learnt).
+- **修為** (`Progression.ts`): experience from fights buys skills; the total decides the rank.
+- **Report card** (`fightStats.ts`): time, combo, damage taken, parries and heat actions make a rank C–S.
+- **Mercy** (`mercyFor` in `rules.ts`): each loss to the same fight takes 15% off its enemies' damage, down to 55%. Never on 紅棍 (hard).
+
+## 8. Playtests (`tools/playtest/`)
+
+Unit tests cover the rules; these play the real game in headless Chromium. Both take over the game loop, so runs don't depend on how fast the machine draws. Playwright has to be resolvable (`NODE_PATH=$(npm root -g)` for a global install) and the dev server running.
+
+- `story.mjs <chapter 1-4> <out> [choice] [--skip] [--hd] [--side=sub_film]`: a bot walks to each trigger, reads every line, fights with real key presses and photographs the lot. `--side` plays a substory instead. It fails when the story stops moving or the page logs an error.
+- `harness.mjs`: `launch()` and `open(browser, query)` for one-off scripts (`step`, `press`, `eval`, `shot`).
+- `screenshots.mjs`: remakes `docs/screenshots/`.
