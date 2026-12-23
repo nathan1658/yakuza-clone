@@ -132,7 +132,7 @@ export class EncounterDirector {
     // A street ambush rings in wherever the player stands now, not where the thugs were rolled.
     if (!enc.def.location) enc.center.copy(ctx.entities.player.position);
     this.hub.log.begin();
-    this.mateJoins();
+    if (!enc.def.duel) this.mateJoins();
     // The HUD reads the roster in the same frame the fight starts.
     this.rebuildLists();
     this.arena.build(enc.center, this.ringRadius(enc));

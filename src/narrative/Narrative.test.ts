@@ -202,6 +202,7 @@ function makeGame(debug: { chapter?: number; skipIntro?: boolean } = {}) {
       chars.delete(id);
     },
     getCharacter: (id: string) => chars.get(id) ?? null,
+    queryRadius: (at: Vector3, r: number) => [...chars.values()].filter((c) => c.position.distanceTo(at) <= r),
     getCharacters: (f: { role?: string; alive?: boolean } = {}) =>
       [...chars.values()].filter((c) => (!f.role || c.role === f.role) && (f.alive === undefined || c.isAlive() === f.alive)),
     setPedestrianDensity: (d: number) => void (entities.density = d),

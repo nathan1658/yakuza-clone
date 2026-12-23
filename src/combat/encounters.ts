@@ -37,6 +37,8 @@ export interface EncounterDef {
   spawnRing?: readonly [number, number];
   /** What the HUD shouts as each later wave arrives. */
   waveToasts?: readonly string[];
+  /** One on one: a friend who tags along watches. */
+  duel?: boolean;
   /** How hard the thugs press: divides their attack cooldowns (default 1, the first alley). */
   aggression?: number;
 }
@@ -71,6 +73,7 @@ export const ENCOUNTERS: Readonly<Record<EncounterId, EncounterDef>> = {
     location: null,
     arenaRadius: 8,
     waves: [[{ archetype: 'shrimp', hp: 240 }]],
+    duel: true,
     reward: 0,
     isBoss: true,
     toast: null,
@@ -81,6 +84,7 @@ export const ENCOUNTERS: Readonly<Record<EncounterId, EncounterDef>> = {
     location: null,
     arenaRadius: 8,
     waves: [[{ archetype: 'auntie', hp: 360 }]],
+    duel: true,
     reward: 0,
     isBoss: true,
     toast: null,

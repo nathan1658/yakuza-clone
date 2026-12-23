@@ -11,7 +11,7 @@ import { isLow, runDialogue } from '../dialogue/DialogueManager';
 import type { Rt } from '../runtime/Env';
 import { NAME_CARDS, type CardId } from '../scripts/fights';
 import { DIALOGUES, type DialogueId } from '../scripts/index';
-import { closeUp, holdOf, lookDown, lowAngle, overShoulder, single } from './shots';
+import { blocks, clearSide, closeUp, holdOf, lookDown, lowAngle, overShoulder, single } from './shots';
 
 export class SceneAborted extends Error {}
 
@@ -57,6 +57,8 @@ export class Kit {
   private readonly temps: ICharacter[] = [];
   private readonly walking = new Map<ICharacter, Vector3>();
   private readonly skipping = new Skip();
+  /** Bystanders out of sight because they stood between the lens and the speaker. */
+  private readonly hidden: ICharacter[] = [];
 
   constructor(readonly rt: Rt, readonly id: string, private readonly live: () => boolean) {}
 
@@ -92,6 +94,7 @@ export class Kit {
   /** Cut to `shot` and hold its last frame until the next cut. Returns at once. */
   cut(shot: CameraShot): void {
     this.framed = '';
+    this.unhide();
     this.play(shot);
   }
 
@@ -128,7 +131,9 @@ export class Kit {
   async nameCard(id: CardId, who: ICharacter): Promise<void> {
     if (this.skipping.on) return;
     const { name, title, nameEn } = NAME_CARDS[id];
-    this.cut(closeUp(who.position, who.facing, 3.2, 1.75, 'linear'));
+    const shot = closeUp(who.position, who.facing, 3.2, 1.75, 'linear');
+    this.cut(shot);
+    this.hideBetween(shot, who, null);
     this.sfx('boss_roar', who.position);
     await Promise.race([this.ctx.ui.showNameCard(name, title, nameEn), this.skipping.fired]);
     this.check();
@@ -153,8 +158,26 @@ export class Kit {
     if (!speaker) return;
     const key = `${speaker.id}>${listener?.id ?? ''}`;
     if (key === this.framed) return;
-    this.play(lineShot(speaker, listener));
+    const shot = lineShot(speaker, listener);
+    this.unhide();
+    this.hideBetween(shot, speaker, listener);
+    this.play(shot);
     this.framed = key;
+  }
+
+  /** A friend who tagged along must not stand in front of the one who is talking. */
+  private hideBetween(shot: CameraShot, speaker: ICharacter, listener: ICharacter | null): void {
+    const eye = typeof shot.position === 'function' ? shot.position() : shot.position;
+    for (const c of this.ctx.entities.queryRadius(eye, eye.distanceTo(speaker.position) + 1)) {
+      if (c === speaker || c === listener || !blocks(c.position, eye, speaker.position)) continue;
+      c.setVisible(false);
+      this.hidden.push(c);
+    }
+  }
+
+  private unhide(): void {
+    for (const c of this.hidden) if (this.ctx.entities.getCharacter(c.id) === c) c.setVisible(true);
+    this.hidden.length = 0;
   }
 
   /** Take scripted control of a character; brain, idle clip and (for NPCs) spot come back at teardown. */
@@ -222,6 +245,7 @@ export class Kit {
    */
   release(): void {
     const { entities } = this.ctx;
+    this.unhide();
     for (const s of this.staged.values()) {
       if (entities.getCharacter(s.c.id) !== s.c) continue;
       s.c.brain = s.brain;
@@ -243,7 +267,12 @@ export class Kit {
 function lineShot(speaker: ICharacter, listener: ICharacter | null): CameraShot {
   if (!listener || listener === speaker) return closeUp(speaker.position, speaker.facing, LINE_SHOT_SEC);
   const side = speaker.id < listener.id ? 1 : -1;
-  if (isLow(speaker)) return lookDown(listener.position, speaker.position, side, LINE_SHOT_SEC);
+  if (isLow(speaker)) {
+    const a = listener.position;
+    const b = speaker.position;
+    const head = speaker.rig.getBoneWorldPosition('head');
+    return lookDown(a, b, head, clearSide(a, b, head, side), LINE_SHOT_SEC);
+  }
   if (isLow(listener)) return lowAngle(speaker.position, speaker.facing, LINE_SHOT_SEC);
   if (listener.position.distanceTo(speaker.position) > SINGLE_FROM) return single(speaker.position, listener.position, side, LINE_SHOT_SEC);
   return overShoulder(listener.position, speaker.position, side, LINE_SHOT_SEC);

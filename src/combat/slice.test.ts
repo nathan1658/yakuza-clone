@@ -350,6 +350,14 @@ describe('losing', () => {
     expect(h.combat.inCombat).toBe(false);
   });
 
+  it('leaves a friend out of a duel', () => {
+    const h = harness();
+    const chicken = withChicken(h);
+    const own = chicken.brain;
+    h.combat.startEncounter('train_hunggar');
+    expect(chicken.brain).toBe(own);
+  });
+
   it('goes easier on a player who keeps losing the same fight, until he wins it', () => {
     const h = harness();
     const lose = () => h.ctx.events.emit('combat:end', { encounterId: 'prologue_alley', victory: false, moneyEarned: 0 });

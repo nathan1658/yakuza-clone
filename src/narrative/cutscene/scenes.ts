@@ -340,6 +340,12 @@ async function standOver(k: Kit, crow: ICharacter): Promise<void> {
   await k.walk(k.player, approach(k.player.position, crow.position, 1.4));
 }
 
+/** The spot `side` metres to the right (negative: left) of someone at `at` who faces `towards`. */
+function besideOf(at: Vector3, towards: Vector3, side: number): Vector3 {
+  const yaw = yawTo(at, towards);
+  return at.clone().add(new Vector3(-Math.cos(yaw) * side, 0, Math.sin(yaw) * side));
+}
+
 /** 山雞 first, out of breath; then 大佬B, who never hurries, with a brother holding back behind him. */
 async function brothersArrive(k: Kit): Promise<{ chicken: ICharacter; boss: ICharacter }> {
   const p = k.player.position;
@@ -351,8 +357,11 @@ async function brothersArrive(k: Kit): Promise<{ chicken: ICharacter; boss: ICha
   const brother = k.spawn(spawnDefOf(BROTHER, backFrom, yawTo(backFrom, p)));
   k.go(brother, approach(backFrom, p, 4.6), 1.5);
   k.player.faceTowards(bossFrom);
-  k.cut(track(shoulderSpot(p, bossFrom, -1), () => boss.position, 5, 45));
+  // 山雞 falls in at 浩南's left: 大佬B gets the frame to himself.
+  k.go(chicken, besideOf(p, bossFrom, -1.5), 2.4);
+  k.cut(track(shoulderSpot(p, bossFrom, 1), () => boss.position, 5, 45));
   await k.walk(boss, approach(bossFrom, p, 2), 1.7);
+  chicken.faceTowards(boss.position);
   await k.nameCard('daiLoB', boss);
   await k.talk('ending_boss', boss);
   await k.talk(k.rt.story.getFlag('fai_spared') ? 'ending_spared' : 'ending_handed', boss);

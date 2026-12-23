@@ -91,7 +91,7 @@ export const CHICKEN: NpcDef = {
   idleClip: 'lean',
   placements: [
     { at: 'percy_informant', until: 'ch2_go_typhoon' },
-    { at: 'percy_north', from: 'ch2_go_typhoon', until: 'ch3_page' },
+    { at: 'percy_north', from: 'ch2_go_typhoon', until: 'ch3_page', idle: 'smoke' },
     // Tied up at the back of the alley; then on the phone; then at 浩南's side (see runtime/Companion.ts).
     { at: 'percy_alley', offsets: [[-4.5, -3], [-4, 2], [-3, 0], [0, 0]], from: 'ch3_rescue', until: 'ch3_tiger', idle: 'cower' },
     { at: 'percy_payphone', from: 'ch3_tiger', until: 'ch4_crossing', idle: 'phone' },
